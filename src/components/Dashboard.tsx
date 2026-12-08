@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Calendar,
@@ -30,6 +30,7 @@ import {
   UserTripRef,
 } from '../types/tripsplit';
 import { TRAVEL_MODE_LABELS } from '../engine/route';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 
 interface DashboardProps {
   onSelectTrip: (tripId: string) => void;
@@ -74,6 +75,13 @@ export function Dashboard({
   // 2-step inline delete confirmation state
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+
+  const createDialogRef = useRef<HTMLDivElement>(null);
+  const joinDialogRef = useRef<HTMLDivElement>(null);
+  const closeCreateModal = useCallback(() => setShowCreate(false), []);
+  const closeJoinModal = useCallback(() => setShowJoin(false), []);
+  useAccessibleDialog(showCreate, closeCreateModal, createDialogRef);
+  useAccessibleDialog(showJoin, closeJoinModal, joinDialogRef);
 
   useEffect(() => {
     if (!user) return;
@@ -122,18 +130,6 @@ export function Dashboard({
       onConsumeJoinCode();
     }
   }, [initialJoinCode, handleLookupInvite, onConsumeJoinCode]);
-
-  useEffect(() => {
-    if (!showCreate && !showJoin) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setShowCreate(false);
-        setShowJoin(false);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [showCreate, showJoin]);
 
   const handleCreateTrip = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,7 +223,7 @@ export function Dashboard({
             onClick={onBackHome}
             className="text-xl font-bold tracking-tight text-white whitespace-nowrap shrink-0 font-display cursor-pointer"
           >
-            Trip<span className="text-orange-400">Split</span>
+            Roam<span className="text-orange-400">io</span>
           </button>
 
           <nav aria-label="Workspace navigation" className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
@@ -474,7 +470,10 @@ export function Dashboard({
           aria-labelledby="create-trip-title"
           className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto shadow-2xl">
+          <div
+            ref={createDialogRef}
+            className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto shadow-2xl"
+          >
             <div className="flex items-center justify-between mb-5">
               <h2 id="create-trip-title" className="text-xl font-bold text-white">
                 Create New Trip
@@ -634,7 +633,10 @@ export function Dashboard({
           aria-labelledby="join-trip-title"
           className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+          <div
+            ref={joinDialogRef}
+            className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl"
+          >
             <div className="flex items-center justify-between mb-5">
               <h2 id="join-trip-title" className="text-xl font-bold text-white">
                 Join Ongoing Trip
@@ -659,7 +661,7 @@ export function Dashboard({
                     id="join-trip-code"
                     type="text"
                     required
-                    placeholder="e.g., TS7K9M2P"
+                    placeholder="e.g., RM7K9M2P"
                     value={joinCode}
                     onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                     className="flex-1 px-3 py-2 bg-slate-950/70 border border-white/15 text-white placeholder:text-slate-500 rounded-lg text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-orange-500"

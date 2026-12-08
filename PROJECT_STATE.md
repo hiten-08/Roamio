@@ -1,15 +1,15 @@
-# TripSplit — Project State
+# Roamio — Project State
 
-- **Current Implementation Status:** Security-hardened full-stack application with verified Firebase ID-token authentication, per-user/global rate limiting, and Zod validation on Gemini endpoints; hardened Firestore security rules (`firestore.rules`) deployed via `DeployRules`; expanded financial/route edge-case unit tests; accessibility landmarks/ARIA/label bindings across modals and workspaces; and lazy-loaded route/tab code splitting.
-- **Database Configuration:** Provisioned Firebase project `driven-overview-bc43l`, Firestore database `ai-studio-tripsplit-c325f0f3-3202-4cf0-91cb-e5fd64a21a19` (Enterprise Edition) via `ProvisionFirebase` RPC; latest hardened `firestore.rules` linted and deployed via `DeployRules` RPC.
-- **Files Created & Modified:**
-  - `server.ts`, `src/server/security.ts`, `src/server/__tests__/security.test.ts`
-  - `firestore.rules`, `firestore.rules.test.ts`, `src/security/__tests__/firestoreRulesStatic.test.ts`, `firebase-blueprint.json`
-  - `src/context/AuthContext.tsx`, `src/services/firestoreTripService.ts`, `src/types/tripsplit.ts`
-  - `src/engine/money.ts`, `src/engine/route.ts`, `src/engine/__tests__/engine.test.ts`
-  - `package.json`, `vite.config.ts`, `src/App.tsx`, `src/components/LandingPage.tsx`, `src/components/Dashboard.tsx`, `src/components/TripWorkspace.tsx`, `src/components/RoutePlannerTab.tsx`, `src/components/ExpensesTab.tsx`, `src/components/ExpenseModal.tsx`, `src/components/MembersTab.tsx`, `src/components/AnalyticsSettlementTab.tsx`
-- **Known Blockers & Limitations:**
-  - `java: not found` in this container prevents booting the local Firestore Emulator to execute `firestore.rules.test.ts` (`9` tests skipped when `FIRESTORE_EMULATOR_HOST` is unset).
-  - No headless browser (`playwright` / `chromium` / `google-chrome`) is installed in-container for live OAuth popup or browser rendering E2E verification.
-  - `bun audit` notes 1 transitive advisory in `@grpc/grpc-js` from `firebase` / `firebase-admin`.
-- **Next Actions:** Run `firebase emulators:exec --only firestore "npm run test:rules"` in an environment with Java installed, test Google Sign-In and Gemini concierge features in the live preview, and review `firestore.rules` before broad public rollout.
+- **Product:** Roamio (*Plan together. Travel freely. Settle smarter.*)
+- **Current Implementation Status:** Completed final security hardening, financial/route bug fix and edge-case testing, WCAG 2.2 AA modal focus management/restoration, Vite bundle optimization (`< 500 kB` chunks), and Roamio branding pass.
+- **Database Configuration:** Firebase project `driven-overview-bc43l`, Firestore database `ai-studio-tripsplit-c325f0f3-3202-4cf0-91cb-e5fd64a21a19` (internal legacy DB ID preserved so live persistence remains intact); hardened `firestore.rules` linted and deployed via `DeployRules` RPC.
+- **Key Modified & Created Files:**
+  - Security & Backend: `firestore.rules`, `src/services/firestoreTripService.ts`, `server.ts`, `src/server/security.ts`, `src/context/AuthContext.tsx`
+  - Engines: `src/engine/money.ts`, `src/engine/route.ts`
+  - Frontend, Accessibility & Performance: `src/hooks/useAccessibleDialog.ts`, `vite.config.ts`, `index.html`, `package.json`, `src/App.tsx`, `src/components/LandingPage.tsx`, `src/components/Dashboard.tsx`, `src/components/TripWorkspace.tsx`, `src/components/RoutePlannerTab.tsx`, `src/components/ExpenseModal.tsx`, `src/components/MembersTab.tsx`, `src/components/AnalyticsSettlementTab.tsx`
+  - Tests: `src/server/__tests__/security.test.ts`, `src/engine/__tests__/engine.test.ts`, `src/security/__tests__/firestoreRulesStatic.test.ts`, `firestore.rules.test.ts`
+  - Documentation & Audits: `SECURITY_AUDIT.md`, `TEST_REPORT.md`, `ACCESSIBILITY_AUDIT.md`, `PERFORMANCE_REPORT.md`, `DEPLOYMENT_CHECKLIST.md`, `FINAL_VERIFICATION_REPORT.md`, `PROJECT_STATE.md`, `README.md`
+- **Known Blockers:**
+  - Missing `java` in-container prevents booting Firestore Emulator for `firestore.rules.test.ts` (`11` tests skipped).
+  - Missing `playwright` / `chromium` in-container prevents automated headless browser E2E checks.
+- **Next Actions:** Run `firebase emulators:exec --only firestore "npm run test:rules"` on a host with Java 17+, configure `GEMINI_API_KEY` for production if AI guides are desired, and verify Google Sign-In + keyboard/mobile flows in a real browser.

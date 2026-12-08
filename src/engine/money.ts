@@ -108,7 +108,7 @@ export function isMemberEligibleForExpense(
   }
   if (member.leftAt && member.leftAt.trim().length > 0) {
     const leftMs = Date.parse(member.leftAt);
-    if (!Number.isNaN(leftMs) && expMs > leftMs) {
+    if (Number.isNaN(leftMs) || expMs > leftMs) {
       return false;
     }
   }

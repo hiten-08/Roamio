@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { DynamicBackdrop } from './components/DynamicBackdrop';
@@ -28,7 +28,7 @@ function ViewFallback({ label }: { label: string }) {
   );
 }
 
-function TripSplitApp() {
+function RoamioApp() {
   const { user, authReady } = useAuth();
   const [view, setView] = useState<AppView>({ kind: 'landing' });
   const [pendingJoinCode, setPendingJoinCode] = useState<string | null>(() => {
@@ -59,6 +59,21 @@ function TripSplitApp() {
     }
   }, [view.kind, view.kind === 'trip' ? view.tripId : '']);
 
+  const handleOpenDemo = useCallback(() => setView({ kind: 'demo' }), []);
+  const handleOpenDashboard = useCallback(() => setView({ kind: 'dashboard' }), []);
+  const handleBackHome = useCallback(() => setView({ kind: 'landing' }), []);
+  const handleSelectTrip = useCallback((tripId: string) => setView({ kind: 'trip', tripId }), []);
+  const handleBackFromDemo = useCallback(
+    () => setView(user ? { kind: 'dashboard' } : { kind: 'landing' }),
+    [user]
+  );
+  const handleConsumeJoinCode = useCallback(() => {
+    setPendingJoinCode(null);
+    if (typeof window !== 'undefined' && window.location.search) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
+
   return (
     <div className="relative min-h-screen text-slate-100">
       <a
@@ -80,13 +95,13 @@ function TripSplitApp() {
 
       <div className="relative z-10 min-h-screen flex flex-col">
         {!authReady ? (
-          <ViewFallback label="Initializing TripSplit..." />
+          <ViewFallback label="Initializing Roamio..." />
         ) : view.kind === 'demo' ? (
           <Suspense fallback={<ViewFallback label="Loading Demo Sandbox..." />}>
             <TripWorkspace
               mode="demo"
-              onBack={() => setView(user ? { kind: 'dashboard' } : { kind: 'landing' })}
-              onSwitchToTrip={(tripId) => setView({ kind: 'trip', tripId })}
+              onBack={handleBackFromDemo}
+              onSwitchToTrip={handleSelectTrip}
             />
           </Suspense>
         ) : view.kind === 'trip' && user ? (
@@ -94,29 +109,24 @@ function TripSplitApp() {
             <TripWorkspace
               mode="firestore"
               tripId={view.tripId}
-              onBack={() => setView({ kind: 'dashboard' })}
-              onSwitchToTrip={(tripId) => setView({ kind: 'trip', tripId })}
+              onBack={handleOpenDashboard}
+              onSwitchToTrip={handleSelectTrip}
             />
           </Suspense>
         ) : view.kind === 'dashboard' && user ? (
           <Suspense fallback={<ViewFallback label="Loading Dashboard..." />}>
             <Dashboard
-              onSelectTrip={(tripId) => setView({ kind: 'trip', tripId })}
-              onOpenDemo={() => setView({ kind: 'demo' })}
-              onBackHome={() => setView({ kind: 'landing' })}
+              onSelectTrip={handleSelectTrip}
+              onOpenDemo={handleOpenDemo}
+              onBackHome={handleBackHome}
               initialJoinCode={pendingJoinCode}
-              onConsumeJoinCode={() => {
-                setPendingJoinCode(null);
-                if (typeof window !== 'undefined' && window.location.search) {
-                  window.history.replaceState({}, '', window.location.pathname);
-                }
-              }}
+              onConsumeJoinCode={handleConsumeJoinCode}
             />
           </Suspense>
         ) : (
           <LandingPage
-            onOpenDemo={() => setView({ kind: 'demo' })}
-            onOpenDashboard={() => setView({ kind: 'dashboard' })}
+            onOpenDemo={handleOpenDemo}
+            onOpenDashboard={handleOpenDashboard}
             pendingJoinCode={pendingJoinCode}
           />
         )}
@@ -129,7 +139,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <TripSplitApp />
+        <RoamioApp />
       </AuthProvider>
     </ErrorBoundary>
   );

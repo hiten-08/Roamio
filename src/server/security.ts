@@ -201,8 +201,40 @@ export function createPreAuthIpRateLimitMiddleware(
   };
 }
 
+export class GeminiTimeoutError extends Error {
+  constructor(message = 'AI service request timed out.') {
+    super(message);
+    this.name = 'GeminiTimeoutError';
+  }
+}
+
+export async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    return promise;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new GeminiTimeoutError());
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
+
 export function sanitizePromptText(value: string): string {
   return value.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export function serializeUntrustedPromptJson(payload: unknown): string {
+  return JSON.stringify(payload).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
 }
 
 export const StopInsightsRequestSchema = z.object({

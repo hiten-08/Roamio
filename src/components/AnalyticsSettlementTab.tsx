@@ -114,7 +114,7 @@ export function AnalyticsSettlementTab({
   const handleExportCsv = () => {
     const memberMap = new Map(members.map((m) => [m.id, m.displayName]));
     const rows: string[][] = [
-      ['TripSplit Export', trip.name, `${trip.origin} -> ${trip.destination}`, trip.baseCurrency],
+      ['Roamio Export', trip.name, `${trip.origin} -> ${trip.destination}`, trip.baseCurrency],
       [],
       ['EXPENSES'],
       ['Date', 'Title', 'Category', 'Paid By', 'Split Type', 'Amount', 'Participants'],
@@ -154,7 +154,7 @@ export function AnalyticsSettlementTab({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${trip.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_tripsplit.csv`;
+    link.download = `${trip.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_roamio.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -235,7 +235,7 @@ export function AnalyticsSettlementTab({
   return (
     <div className="space-y-6">
       <div className="hidden print:block border-b border-slate-300 pb-3 mb-4">
-        <div className="text-lg font-bold">TripSplit — {trip.name}</div>
+        <div className="text-lg font-bold">Roamio — {trip.name}</div>
         <div className="text-xs text-slate-600">
           {trip.origin} → {trip.destination} · {trip.startDate} to {trip.endDate} · {trip.baseCurrency}
         </div>

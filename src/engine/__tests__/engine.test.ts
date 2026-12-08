@@ -37,7 +37,7 @@ const makeMember = (
   inviteCode: 'CODE123',
 });
 
-describe('TripSplit Financial & Eligibility Engine (Section 5 & Section 9)', () => {
+describe('Roamio Financial & Eligibility Engine (Section 5 & Section 9)', () => {
   it('1. Person joins mid-trip: not charged for earlier expenses by default', () => {
     const aman = makeMember('aman', 'Aman', '2026-12-01T08:00:00');
     const neha = makeMember('neha', 'Neha', '2026-12-04T09:00:00');
@@ -353,7 +353,7 @@ describe('TripSplit Financial & Eligibility Engine (Section 5 & Section 9)', () 
   });
 });
 
-describe('TripSplit Route Planner Engine (Section 4.3 & Section 9)', () => {
+describe('Roamio Route Planner Engine (Section 4.3 & Section 9)', () => {
   const baseStops: Stop[] = [
     {
       id: 'delhi',
@@ -532,7 +532,7 @@ describe('TripSplit Route Planner Engine (Section 4.3 & Section 9)', () => {
   });
 });
 
-describe('TripSplit Financial Edge-Case Hardening', () => {
+describe('Roamio Financial Edge-Case Hardening', () => {
   it('Handles floating-point tricky inputs, JPY 0-decimals, negative strings, and rejects invalid formats', () => {
     expect(toMinorUnits(19.99, 'USD')).toBe(1999);
     expect(toMinorUnits(0.1 + 0.2, 'USD')).toBe(30);
@@ -639,5 +639,137 @@ describe('TripSplit Financial Edge-Case Hardening', () => {
     }
     expect(Array.from(residual.values()).every((v) => v === 0)).toBe(true);
   });
+
+  it('Fails closed when member.leftAt is non-empty and malformed', () => {
+    const malformedLeft = makeMember('m_bad', 'BadLeave', '2026-12-01T08:00:00Z', 'not-a-date');
+    expect(isMemberEligibleForExpense(malformedLeft, '2026-12-02T10:00:00Z')).toBe(false);
+  });
+
+  it('Deduplicates duplicate participant IDs and handles large safe integers and multi-currency formatting', () => {
+    const deduped = calculateEqualSplitMinor(100, ['a', 'a', 'b', '']);
+    expect(deduped).toEqual({ a: 50, b: 50 });
+
+    const largeTotal = 10_000_000_000;
+    const largeShares = calculateEqualSplitMinor(largeTotal, ['m1', 'm2', 'm3']);
+    expect(Object.values(largeShares).reduce((acc, v) => acc + v, 0)).toBe(largeTotal);
+
+    expect(formatMinorUnits(123456, 'USD')).toBe('$1,234.56');
+    expect(formatMinorUnits(123456, 'EUR')).toBe('€1,234.56');
+    expect(formatMinorUnits(123456, 'GBP')).toBe('£1,234.56');
+    expect(formatMinorUnits(123456, 'JPY')).toBe('¥123,456');
+    expect(formatMinorUnits(123456, 'INR')).toBe('₹1,234.56');
+  });
+
+  it('Preserves zero-sum conservation of money across 50 seeded random multi-payer trips', () => {
+    let seed = 42197;
+    const nextRand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    for (let trial = 0; trial < 50; trial++) {
+      const memberCount = 2 + Math.floor(nextRand() * 9); // 2..10 members
+      const members = Array.from({ length: memberCount }, (_, idx) =>
+        makeMember(`m${idx}`, `Traveler ${idx}`, '2026-12-01T00:00:00Z')
+      );
+      const expenseCount = 1 + Math.floor(nextRand() * 15);
+      const expenses: Expense[] = [];
+
+      for (let e = 0; e < expenseCount; e++) {
+        const payer = members[Math.floor(nextRand() * memberCount)];
+        const participantCount = 1 + Math.floor(nextRand() * memberCount);
+        const participants = members
+          .slice()
+          .sort(() => nextRand() - 0.5)
+          .slice(0, participantCount)
+          .map((m) => m.id);
+        const amountMinor = 1 + Math.floor(nextRand() * 500_000);
+        const sharesMinor = calculateEqualSplitMinor(amountMinor, participants);
+        expect(validateExactSplitMinor(amountMinor, sharesMinor).valid).toBe(true);
+
+        expenses.push({
+          id: `exp_${trial}_${e}`,
+          tripId: `trip_${trial}`,
+          title: `Expense ${e}`,
+          amountMinor,
+          currency: 'INR',
+          category: 'Food',
+          expenseTimestamp: '2026-12-02T12:00:00Z',
+          payerMemberId: payer.id,
+          splitType: 'equal',
+          participantMemberIds: participants,
+          sharesMinor,
+          isFixedAdvance: false,
+          overriddenMemberIds: [],
+          notes: '',
+          createdBy: payer.uid,
+          version: 1,
+        });
+      }
+
+      const analytics = computeTripAnalytics(members, expenses);
+      const totalPaid = analytics.memberComparison.reduce((s, m) => s + m.paidMinor, 0);
+      const totalConsumed = analytics.memberComparison.reduce((s, m) => s + m.consumedMinor, 0);
+      const totalNet = analytics.memberComparison.reduce((s, m) => s + m.netBalanceMinor, 0);
+
+      expect(totalPaid).toBe(analytics.totalSpendMinor);
+      expect(totalConsumed).toBe(analytics.totalSpendMinor);
+      expect(totalNet).toBe(0);
+
+      const residual = new Map(
+        analytics.memberComparison.map((b) => [b.memberId, b.netBalanceMinor])
+      );
+      for (const t of analytics.settlementPlan.transfers) {
+        expect(t.amountMinor).toBeGreaterThan(0);
+        expect(t.fromMemberId).not.toBe(t.toMemberId);
+        residual.set(t.fromMemberId, (residual.get(t.fromMemberId) ?? 0) + t.amountMinor);
+        residual.set(t.toMemberId, (residual.get(t.toMemberId) ?? 0) - t.amountMinor);
+      }
+      expect(Array.from(residual.values()).every((v) => v === 0)).toBe(true);
+    }
+  });
+
+  it('Reconciles 50-stop routes and duplicate stop names with distinct IDs cleanly', () => {
+    const stops50: Stop[] = Array.from({ length: 50 }, (_, idx) => ({
+      id: `stop_${idx}`,
+      tripId: 't_50',
+      name: idx % 5 === 0 ? 'Shared Waypoint' : `City ${idx}`,
+      order: idx,
+      arrivalTime: '',
+      departureTime: '',
+      stayDurationMinutes: 60,
+      notes: '',
+      updatedBy: 'u1',
+      version: 1,
+    }));
+
+    const initialRec = reconcileRouteLegs('t_50', stops50, [], 'train', (() => {
+      let c = 0;
+      return () => `leg_init_${++c}`;
+    })());
+    expect(initialRec.orderedLegs).toHaveLength(49);
+
+    const inserted = insertStopAt(stops50, 25, {
+      id: 'stop_mid',
+      tripId: 't_50',
+      name: 'Shared Waypoint',
+      order: 25,
+      arrivalTime: '',
+      departureTime: '',
+      stayDurationMinutes: 30,
+      notes: '',
+      updatedBy: 'u1',
+      version: 1,
+    });
+    const afterInsert = reconcileRouteLegs('t_50', inserted, initialRec.orderedLegs, 'car', (() => {
+      let c = 0;
+      return () => `leg_ins_${++c}`;
+    })());
+    expect(afterInsert.orderedLegs).toHaveLength(50);
+    expect(afterInsert.legsToKeep).toHaveLength(48);
+    expect(afterInsert.legsToCreate).toHaveLength(2);
+    expect(afterInsert.legIdsToDelete).toHaveLength(1);
+  });
 });
+
 

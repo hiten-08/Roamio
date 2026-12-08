@@ -60,15 +60,21 @@ describe('Firestore Rules & Blueprint Static Security Audit', () => {
     );
   });
 
-  it('enforces markedBy == request.auth.uid on settlement create and update, and immutable activity logs', () => {
+  it('enforces active membership, markedBy, distinct parties, and sharesMinor key parity in rules', () => {
     const settlementBlock = rulesText.slice(
       rulesText.indexOf('match /settlements/{settlementId}'),
       rulesText.indexOf('match /activityLogs/{logId}')
     );
     const markedByMatches = settlementBlock.match(/incoming\(\)\.markedBy == request\.auth\.uid/g) ?? [];
     expect(markedByMatches.length).toBeGreaterThanOrEqual(2);
+    expect(settlementBlock).toContain('isActiveTripMember(tripId)');
+    expect(rulesText).toContain('data.fromMemberId != data.toMemberId');
+    expect(rulesText).toContain('data.sharesMinor.keys().hasAll(data.participantMemberIds)');
+    expect(rulesText).toContain('data.sharesMinor.keys().hasOnly(data.participantMemberIds)');
+    expect(rulesText).toContain('incoming().currency == get(/databases/$(database)/documents/trips/$(tripId)).data.baseCurrency');
 
     const logBlock = rulesText.slice(rulesText.indexOf('match /activityLogs/{logId}'));
+    expect(logBlock).toContain('isActiveTripMember(tripId)');
     expect(logBlock).toContain('allow update: if false;');
     expect(logBlock).toContain('allow delete: if false;');
   });

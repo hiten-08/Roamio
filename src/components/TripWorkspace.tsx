@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowLeft,
@@ -48,6 +48,7 @@ import {
   TripMember,
 } from '../types/tripsplit';
 import { BackdropTheme } from './DynamicBackdrop';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 
 const RoutePlannerTab = lazy(() =>
   import('./RoutePlannerTab').then((mod) => ({ default: mod.RoutePlannerTab }))
@@ -120,6 +121,9 @@ export function TripWorkspace({
   const [editStart, setEditStart] = useState('');
   const [editEnd, setEditEnd] = useState('');
   const [editCurrency, setEditCurrency] = useState<CurrencyCode>('INR');
+  const settingsDialogRef = useRef<HTMLDivElement>(null);
+  const closeSettingsModal = useCallback(() => setShowSettingsModal(false), []);
+  useAccessibleDialog(showSettingsModal, closeSettingsModal, settingsDialogRef);
 
   useEffect(() => {
     if (mode !== 'firestore' || !tripId) {
@@ -146,15 +150,6 @@ export function TripWorkspace({
     });
     return unsub;
   }, [mode, tripId]);
-
-  useEffect(() => {
-    if (!showSettingsModal) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowSettingsModal(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [showSettingsModal]);
 
   const trip = mode === 'demo' ? demoBundle.trip : fsTrip;
   const members = mode === 'demo' ? demoBundle.members : fsMembers;
@@ -1095,9 +1090,12 @@ export function TripWorkspace({
           aria-labelledby="trip-settings-title"
           className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-100">
+          <div
+            ref={settingsDialogRef}
+            className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-100"
+          >
             <div className="flex items-center justify-between mb-4">
-              <h3 id="trip-settings-title" className="text-lg font-bold text-white">Edit Trip Settings</h3>
+              <h2 id="trip-settings-title" className="text-lg font-bold text-white">Edit Trip Settings</h2>
               <button
                 type="button"
                 onClick={() => setShowSettingsModal(false)}

@@ -266,6 +266,8 @@ service cloud.firestore {
         data.participantMemberIds[0] is string &&
         data.sharesMinor is map &&
         data.sharesMinor.size() >= 1 && data.sharesMinor.size() <= 50 &&
+        data.sharesMinor.keys().hasAll(data.participantMemberIds) &&
+        data.sharesMinor.keys().hasOnly(data.participantMemberIds) &&
         data.isFixedAdvance is bool &&
         data.overriddenMemberIds is list &&
         data.overriddenMemberIds.size() <= 50 &&
@@ -290,11 +292,16 @@ service cloud.firestore {
         isValidId(data.tripId) &&
         isValidId(data.fromMemberId) &&
         isValidId(data.toMemberId) &&
+        data.fromMemberId != data.toMemberId &&
         data.amountMinor is int && data.amountMinor > 0 && data.amountMinor <= 10000000000 &&
         isValidCurrency(data.currency) &&
         data.status in ['pending', 'settled'] &&
         data.settledAt is string && data.settledAt.size() <= 40 &&
-        data.markedBy is string && data.markedBy.size() <= 128 &&
+        (
+          (data.status == 'pending' && data.settledAt.size() == 0) ||
+          (data.status == 'settled' && data.settledAt.size() >= 10)
+        ) &&
+        data.markedBy is string && data.markedBy.size() >= 1 && data.markedBy.size() <= 128 &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -363,6 +370,10 @@ service cloud.firestore {
           incoming().tripId == existing().tripId &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
+          (
+            exists(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid)) ||
+            existsAfter(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid))
+          ) &&
           incoming().diff(existing()).affectedKeys().hasOnly([
             'role', 'membershipStatus', 'tripName', 'origin', 'destination',
             'startDate', 'endDate', 'baseCurrency', 'tripStatus', 'updatedAt'
@@ -527,10 +538,12 @@ service cloud.firestore {
             // Member marking themselves left
             (
               memberId == request.auth.uid &&
+              existing().status == 'active' &&
               isTripOpen(tripId) &&
               incoming().role == existing().role &&
               incoming().joinedAt == existing().joinedAt &&
               incoming().status == 'left' &&
+              incoming().leftAt.size() >= 10 &&
               incoming().diff(existing()).affectedKeys().hasOnly(['status', 'leftAt', 'updatedAt'])
             )
           );
@@ -649,11 +662,15 @@ service cloud.firestore {
               exists(/databases/$(database)/documents/trips/$(tripId)) &&
               isActiveTripMember(tripId) &&
               (isTripOpen(tripId) || isTripAdmin(tripId)) &&
+              incoming().currency == get(/databases/$(database)/documents/trips/$(tripId)).data.baseCurrency &&
+              exists(/databases/$(database)/documents/trips/$(tripId)/members/$(incoming().payerMemberId)) &&
               (incoming().overriddenMemberIds.size() == 0 || isTripAdmin(tripId))
             ) ||
             (
               existsAfter(/databases/$(database)/documents/trips/$(tripId)) &&
               getAfter(/databases/$(database)/documents/trips/$(tripId)).data.createdBy == request.auth.uid &&
+              incoming().currency == getAfter(/databases/$(database)/documents/trips/$(tripId)).data.baseCurrency &&
+              existsAfter(/databases/$(database)/documents/trips/$(tripId)/members/$(incoming().payerMemberId)) &&
               existsAfter(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid)) &&
               getAfter(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid)).data.role == 'admin'
             )
@@ -665,6 +682,8 @@ service cloud.firestore {
           isActiveTripMember(tripId) &&
           (isTripOpen(tripId) || isTripAdmin(tripId)) &&
           (isTripAdmin(tripId) || existing().createdBy == request.auth.uid) &&
+          incoming().currency == get(/databases/$(database)/documents/trips/$(tripId)).data.baseCurrency &&
+          exists(/databases/$(database)/documents/trips/$(tripId)/members/$(incoming().payerMemberId)) &&
           (incoming().overriddenMemberIds.size() == 0 || isTripAdmin(tripId)) &&
           incoming().id == existing().id &&
           incoming().tripId == existing().tripId &&
@@ -685,7 +704,7 @@ service cloud.firestore {
           (isTripAdmin(tripId) || existing().createdBy == request.auth.uid);
       }
 
-      // Settlements subcollection
+      // Settlements subcollection (active members can mark pending/settled even after trip closure for final wrap-up)
       match /settlements/{settlementId} {
         allow get: if isValidId(tripId) && isValidId(settlementId) && isTripMember(tripId);
         allow list: if isTripMember(tripId) && resource.data.tripId == tripId;
@@ -693,9 +712,12 @@ service cloud.firestore {
           isValidId(tripId) &&
           isValidId(settlementId) &&
           isValidSettlement(incoming()) &&
-          isTripMember(tripId) &&
+          isActiveTripMember(tripId) &&
           incoming().id == settlementId &&
           incoming().tripId == tripId &&
+          incoming().currency == get(/databases/$(database)/documents/trips/$(tripId)).data.baseCurrency &&
+          exists(/databases/$(database)/documents/trips/$(tripId)/members/$(incoming().fromMemberId)) &&
+          exists(/databases/$(database)/documents/trips/$(tripId)/members/$(incoming().toMemberId)) &&
           incoming().markedBy == request.auth.uid &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time;
@@ -703,7 +725,7 @@ service cloud.firestore {
           isValidId(tripId) &&
           isValidId(settlementId) &&
           isValidSettlement(incoming()) &&
-          isTripMember(tripId) &&
+          isActiveTripMember(tripId) &&
           (existing().status == 'pending' || isTripAdmin(tripId)) &&
           incoming().id == existing().id &&
           incoming().tripId == existing().tripId &&
@@ -731,7 +753,7 @@ service cloud.firestore {
           incoming().actorUid == request.auth.uid &&
           incoming().createdAt == request.time &&
           (
-            (exists(/databases/$(database)/documents/trips/$(tripId)) && isTripMember(tripId)) ||
+            (exists(/databases/$(database)/documents/trips/$(tripId)) && isActiveTripMember(tripId)) ||
             existsAfter(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid))
           );
         allow update: if false;

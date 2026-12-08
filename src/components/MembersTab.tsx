@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { MemberRole, SCHEMA_LIMITS, Trip, TripMember } from '../types/tripsplit';
 import { formatUserFacingError } from '../lib/firebase';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 
 interface MembersTabProps {
   trip: Trip;
@@ -57,17 +58,12 @@ export function MembersTab({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!showAdd && !editingMember) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setShowAdd(false);
-        setEditingMember(null);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [showAdd, editingMember]);
+  const addDialogRef = useRef<HTMLDivElement>(null);
+  const editDialogRef = useRef<HTMLDivElement>(null);
+  const closeAddDialog = useCallback(() => setShowAdd(false), []);
+  const closeEditDialog = useCallback(() => setEditingMember(null), []);
+  useAccessibleDialog(showAdd, closeAddDialog, addDialogRef);
+  useAccessibleDialog(Boolean(editingMember), closeEditDialog, editDialogRef);
 
   const inviteUrl =
     typeof window !== 'undefined'
@@ -359,9 +355,12 @@ export function MembersTab({
           aria-labelledby="add-traveler-title"
           className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-100">
+          <div
+            ref={addDialogRef}
+            className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-100"
+          >
             <div className="flex items-center justify-between mb-4">
-              <h3 id="add-traveler-title" className="text-lg font-bold text-white">Add Traveler to Group</h3>
+              <h2 id="add-traveler-title" className="text-lg font-bold text-white">Add Traveler to Group</h2>
               <button
                 type="button"
                 onClick={() => setShowAdd(false)}
@@ -443,11 +442,14 @@ export function MembersTab({
           aria-labelledby="manage-member-title"
           className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-100">
+          <div
+            ref={editDialogRef}
+            className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-100"
+          >
             <div className="flex items-center justify-between mb-4">
-              <h3 id="manage-member-title" className="text-lg font-bold text-white">
+              <h2 id="manage-member-title" className="text-lg font-bold text-white">
                 Manage {editingMember.displayName}
-              </h3>
+              </h2>
               <button
                 type="button"
                 onClick={() => setEditingMember(null)}

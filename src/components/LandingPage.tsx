@@ -44,7 +44,7 @@ export function LandingPage({
             href="#main-content"
             className="text-xl font-bold tracking-tight text-white whitespace-nowrap shrink-0 font-display"
           >
-            Trip<span className="text-orange-400">Split</span>
+            Roam<span className="text-orange-400">io</span>
           </a>
 
           <nav aria-label="Primary" className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
@@ -142,7 +142,7 @@ export function LandingPage({
             <div className="lg:col-span-6 flex flex-col justify-between py-2">
               <div>
                 <p className="text-sm font-semibold text-orange-400 mb-3 tracking-wide">
-                  Multi-Stop Routes · Dynamic Membership · Exact Debt Settlement
+                  Plan together. Travel freely. Settle smarter.
                 </p>
                 <h1 className="text-4xl lg:text-[3.35rem] font-extrabold tracking-tight text-white leading-[1.08] max-w-xl [text-wrap:balance]">
                   Every Stop. Every Expense. Everyone Accounted For.
@@ -366,7 +366,7 @@ export function LandingPage({
                 Insert intermediate stops mid-trip without losing existing leg modes
               </h2>
               <p className="mt-3 text-sm lg:text-base text-slate-300 leading-relaxed">
-                Real trips evolve on the road. Insert Ajmer between Jaipur and Pushkar on Day 3—TripSplit automatically preserves Delhi → Jaipur (Train) and Pushkar → Udaipur (Bus) while synthesizing only the newly connected legs.
+                Real trips evolve on the road. Insert Ajmer between Jaipur and Pushkar on Day 3—Roamio automatically preserves Delhi → Jaipur (Train) and Pushkar → Udaipur (Bus) while synthesizing only the newly connected legs.
               </p>
             </div>
 
@@ -414,9 +414,9 @@ export function LandingPage({
                 <Calculator className="w-5 h-5" />
                 <span>03 · Deterministic Minor-Unit Splitting</span>
               </div>
-              <h3 className="text-2xl font-bold text-white mb-3">
+              <h2 className="text-2xl font-bold text-white mb-3">
                 Exact to the single paisa or cent. Zero floating-point drift.
-              </h3>
+              </h2>
               <p className="text-sm text-slate-300 leading-relaxed mb-5">
                 Whether splitting ₹100 three ways (₹33.34 + ₹33.33 + ₹33.33) or assigning custom exact amounts per traveler, every expense is converted to integer minor units and verified before persistence. Payers who participate never owe themselves.
               </p>
@@ -605,8 +605,8 @@ export function LandingPage({
 
       <footer data-bg-theme="footer" className="border-t border-white/10 bg-slate-950/60 backdrop-blur py-6">
         <div className="max-w-[1240px] mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400">
-          <span className="font-semibold text-white">TripSplit</span>
-          <span>Every Stop. Every Expense. Everyone Accounted For.</span>
+          <span className="font-semibold text-white">Roamio</span>
+          <span>Plan together. Travel freely. Settle smarter.</span>
         </div>
       </footer>
     </div>

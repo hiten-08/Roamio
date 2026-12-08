@@ -486,4 +486,133 @@ describe.skipIf(!HAS_EMULATOR)('Firestore Security Rules (Emulator Suite)', () =
     // Non-admin cannot delete settlement
     await assertFails(deleteDoc(doc(memberDb, 'trips', 'trip_1', 'settlements', 'set_valid')));
   });
+
+  it('10. Blocks former/left members from creating settlements or activity logs while preserving reads', async () => {
+    await seedActiveTrip();
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'trips', 'trip_1', 'members', 'uid_b'), {
+        id: 'uid_b',
+        tripId: 'trip_1',
+        uid: 'uid_b',
+        displayName: 'Bob',
+        avatarColor: '#2563EB',
+        role: 'member',
+        status: 'left',
+        joinedAt: '2026-12-01T08:00:00Z',
+        leftAt: '2026-12-03T10:00:00Z',
+        inviteCode: 'RAJ2026',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    const leftDb = testEnv
+      .authenticatedContext('uid_b', { email: 'b@example.com', email_verified: true })
+      .firestore();
+
+    // Historical read allowed
+    await assertSucceeds(getDoc(doc(leftDb, 'trips', 'trip_1', 'expenses', 'exp1')));
+
+    // Left member cannot create a settlement
+    await assertFails(
+      setDoc(doc(leftDb, 'trips', 'trip_1', 'settlements', 'set_left'), {
+        id: 'set_left',
+        tripId: 'trip_1',
+        fromMemberId: 'uid_b',
+        toMemberId: 'uid_a',
+        amountMinor: 5000,
+        currency: 'INR',
+        status: 'settled',
+        settledAt: '2026-12-06T10:00:00Z',
+        markedBy: 'uid_b',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Left member cannot create new activity log
+    await assertFails(
+      setDoc(doc(leftDb, 'trips', 'trip_1', 'activityLogs', 'log_left'), {
+        id: 'log_left',
+        tripId: 'trip_1',
+        actorUid: 'uid_b',
+        actorName: 'Bob',
+        action: 'Test',
+        details: 'Unauthorized log',
+        createdAt: serverTimestamp(),
+      })
+    );
+  });
+
+  it('11. Enforces currency match, sharesMinor key parity, and distinct settlement parties', async () => {
+    await seedActiveTrip();
+    const adminDb = testEnv
+      .authenticatedContext('uid_a', { email: 'a@example.com', email_verified: true })
+      .firestore();
+
+    // Wrong currency for INR trip
+    await assertFails(
+      setDoc(doc(adminDb, 'trips', 'trip_1', 'expenses', 'exp_usd'), {
+        id: 'exp_usd',
+        tripId: 'trip_1',
+        title: 'Currency mismatch',
+        amountMinor: 1000,
+        currency: 'USD',
+        category: 'Food',
+        expenseTimestamp: '2026-12-01T12:00:00Z',
+        payerMemberId: 'uid_a',
+        splitType: 'equal',
+        participantMemberIds: ['uid_a'],
+        sharesMinor: { uid_a: 1000 },
+        isFixedAdvance: false,
+        overriddenMemberIds: [],
+        notes: '',
+        createdBy: 'uid_a',
+        version: 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Mismatched sharesMinor keys
+    await assertFails(
+      setDoc(doc(adminDb, 'trips', 'trip_1', 'expenses', 'exp_key_mismatch'), {
+        id: 'exp_key_mismatch',
+        tripId: 'trip_1',
+        title: 'Key mismatch',
+        amountMinor: 1000,
+        currency: 'INR',
+        category: 'Food',
+        expenseTimestamp: '2026-12-01T12:00:00Z',
+        payerMemberId: 'uid_a',
+        splitType: 'equal',
+        participantMemberIds: ['uid_a'],
+        sharesMinor: { uid_a: 500, uid_ghost: 500 },
+        isFixedAdvance: false,
+        overriddenMemberIds: [],
+        notes: '',
+        createdBy: 'uid_a',
+        version: 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Self-settlement blocked (fromMemberId === toMemberId)
+    await assertFails(
+      setDoc(doc(adminDb, 'trips', 'trip_1', 'settlements', 'set_self'), {
+        id: 'set_self',
+        tripId: 'trip_1',
+        fromMemberId: 'uid_a',
+        toMemberId: 'uid_a',
+        amountMinor: 500,
+        currency: 'INR',
+        status: 'settled',
+        settledAt: '2026-12-06T10:00:00Z',
+        markedBy: 'uid_a',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+  });
 });

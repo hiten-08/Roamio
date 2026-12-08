@@ -63,7 +63,7 @@ async function syncUserProfile(firebaseUser: User): Promise<void> {
         .trim()
         .slice(0, 80) || 'Traveler';
       const rawEmail = (firebaseUser.email || '').trim();
-      const email = (rawEmail.length >= 3 ? rawEmail : `${firebaseUser.uid}@users.tripsplit`).slice(0, 160);
+      const email = (rawEmail.length >= 3 ? rawEmail : `${firebaseUser.uid}@users.roamio`).slice(0, 160);
       const photoURL = (firebaseUser.photoURL || '').slice(0, 500);
 
       if (!snap.exists()) {

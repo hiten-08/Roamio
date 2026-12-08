@@ -228,6 +228,16 @@ export async function createTripInFirestore(
     initialTravelMode?: TravelMode;
   }
 ): Promise<string> {
+  const trimmedName = input.name.trim().slice(0, SCHEMA_LIMITS.TRIP_NAME_MAX);
+  const trimmedOrigin = input.origin.trim().slice(0, SCHEMA_LIMITS.LOCATION_MAX);
+  const trimmedDestination = input.destination.trim().slice(0, SCHEMA_LIMITS.LOCATION_MAX);
+  if (!trimmedName || !trimmedOrigin || !trimmedDestination) {
+    throw new Error('Trip name, origin, and destination are required.');
+  }
+  if (!input.startDate || !input.endDate || input.endDate < input.startDate) {
+    throw new Error('End date cannot be earlier than start date.');
+  }
+
   const tripId = generateSafeId('trip');
   const joinCode = generateJoinCode(8);
   const nowIso = new Date().toISOString().slice(0, 19);
@@ -443,41 +453,57 @@ export async function joinTripWithCode(
     SCHEMA_LIMITS.DISPLAY_NAME_MAX
   );
   const effectiveJoinedAt = joinedAtIso || new Date().toISOString().slice(0, 19);
-  const logId = generateSafeId('log');
-
-  const batch = writeBatch(db);
-  batch.set(memberRef, {
-    id: user.uid,
-    tripId,
-    uid: user.uid,
-    displayName,
-    avatarColor: pickAvatarColor(user.uid),
-    role: 'member',
-    status: 'active',
-    joinedAt: effectiveJoinedAt,
-    leftAt: '',
-    inviteCode: code,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-
-  batch.update(doc(db, 'invitations', code), {
-    useCount: inv.useCount + 1,
-    updatedAt: serverTimestamp(),
-  });
-
-  batch.set(doc(db, 'trips', tripId, 'activityLogs', logId), {
-    id: logId,
-    tripId,
-    actorUid: user.uid,
-    actorName: displayName,
-    action: 'Member Joined',
-    details: `${displayName} joined the trip via invite code ${code}.`,
-    createdAt: serverTimestamp(),
-  });
+  const invRef = doc(db, 'invitations', code);
 
   try {
-    await batch.commit();
+    await runTransaction(db, async (tx) => {
+      const freshInvSnap = await tx.get(invRef);
+      if (!freshInvSnap.exists()) {
+        throw new Error('CONFLICT: No active trip found for this join code.');
+      }
+      const freshInv = freshInvSnap.data() as Invitation;
+      if (!freshInv.isActive) {
+        throw new Error('CONFLICT: This invitation link has been deactivated by the Trip Admin.');
+      }
+      if (freshInv.useCount >= freshInv.maxUses) {
+        throw new Error('CONFLICT: This invitation has reached its maximum number of uses.');
+      }
+      if (freshInv.expiresAt && Date.parse(freshInv.expiresAt) < Date.now()) {
+        throw new Error('CONFLICT: This invitation link has expired.');
+      }
+
+      const logId = generateSafeId('log');
+      tx.set(memberRef, {
+        id: user.uid,
+        tripId,
+        uid: user.uid,
+        displayName,
+        avatarColor: pickAvatarColor(user.uid),
+        role: 'member',
+        status: 'active',
+        joinedAt: effectiveJoinedAt,
+        leftAt: '',
+        inviteCode: code,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      tx.update(invRef, {
+        useCount: freshInv.useCount + 1,
+        updatedAt: serverTimestamp(),
+      });
+
+      tx.set(doc(db, 'trips', tripId, 'activityLogs', logId), {
+        id: logId,
+        tripId,
+        actorUid: user.uid,
+        actorName: displayName,
+        action: 'Member Joined',
+        details: `${displayName} joined the trip via invite code ${code}.`,
+        createdAt: serverTimestamp(),
+      });
+    });
+
     const tripSnap = await getDoc(doc(db, 'trips', tripId));
     if (tripSnap.exists()) {
       const trip = tripSnap.data() as Trip;
@@ -516,6 +542,7 @@ export async function joinTripWithCode(
     }
     return tripId;
   } catch (error) {
+    if (error instanceof Error && error.message.startsWith('CONFLICT:')) throw error;
     handleFirestoreError(error, OperationType.WRITE, `trips/${tripId}/members/${user.uid}`);
   }
 }
@@ -886,17 +913,39 @@ export async function saveExpenseInFirestore(
   actorUid: string,
   actorName: string
 ): Promise<void> {
+  const trimmedTitle = expense.title.trim().slice(0, SCHEMA_LIMITS.EXPENSE_TITLE_MAX);
+  if (!trimmedTitle) {
+    throw new Error('Expense title is required.');
+  }
+  if (!expense.payerMemberId || !SCHEMA_LIMITS.ID_PATTERN.test(expense.payerMemberId)) {
+    throw new Error('A valid payer member is required.');
+  }
   if (
-    !Number.isInteger(expense.amountMinor) ||
+    !Number.isSafeInteger(expense.amountMinor) ||
     expense.amountMinor <= 0 ||
     expense.amountMinor > SCHEMA_LIMITS.MAX_AMOUNT_MINOR
   ) {
     throw new Error('Expense amount must be a positive integer within schema limits.');
   }
+  const uniqueParticipants = Array.from(new Set(expense.participantMemberIds)).filter(Boolean);
+  if (
+    uniqueParticipants.length === 0 ||
+    uniqueParticipants.length !== expense.participantMemberIds.length ||
+    uniqueParticipants.length > SCHEMA_LIMITS.MAX_PARTICIPANTS
+  ) {
+    throw new Error('Participants list must contain 1 to 50 unique member IDs.');
+  }
+  const shareKeys = Object.keys(expense.sharesMinor);
+  if (
+    shareKeys.length !== uniqueParticipants.length ||
+    !uniqueParticipants.every((id) => Object.prototype.hasOwnProperty.call(expense.sharesMinor, id))
+  ) {
+    throw new Error('Participant shares must match selected participants exactly.');
+  }
   const shareValues = Object.values(expense.sharesMinor);
   if (
     shareValues.length === 0 ||
-    shareValues.some((v) => !Number.isInteger(v) || v < 0) ||
+    shareValues.some((v) => !Number.isSafeInteger(v) || v < 0) ||
     shareValues.reduce((sum, v) => sum + v, 0) !== expense.amountMinor
   ) {
     throw new Error('Participant shares must be non-negative integers summing to the expense total.');
@@ -1108,46 +1157,90 @@ export async function markSettlementInFirestore(
   actorName: string,
   transferLabel: string
 ): Promise<void> {
+  if (!fromMemberId || !toMemberId || fromMemberId === toMemberId) {
+    throw new Error('Settlement requires two distinct trip members.');
+  }
+  if (
+    !Number.isSafeInteger(amountMinor) ||
+    amountMinor <= 0 ||
+    amountMinor > SCHEMA_LIMITS.MAX_AMOUNT_MINOR
+  ) {
+    throw new Error('Settlement amount must be a positive integer within schema limits.');
+  }
+
   const settlementId = `settle_${fromMemberId}__${toMemberId}`;
   const ref = doc(db, 'trips', tripId, 'settlements', settlementId);
-  const existing = await getDoc(ref);
+  const tripRef = doc(db, 'trips', tripId);
+  const fromMemberRef = doc(db, 'trips', tripId, 'members', fromMemberId);
+  const toMemberRef = doc(db, 'trips', tripId, 'members', toMemberId);
 
   try {
-    if (!existing.exists()) {
-      const batch = writeBatch(db);
-      batch.set(ref, {
-        id: settlementId,
-        tripId,
-        fromMemberId,
-        toMemberId,
-        amountMinor,
-        currency,
-        status: nextStatus,
-        settledAt: nextStatus === 'settled' ? new Date().toISOString().slice(0, 19) : '',
-        markedBy: actorUid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+    await runTransaction(db, async (tx) => {
+      const [tripSnap, fromSnap, toSnap, existingSnap] = await Promise.all([
+        tx.get(tripRef),
+        tx.get(fromMemberRef),
+        tx.get(toMemberRef),
+        tx.get(ref),
+      ]);
+
+      if (!tripSnap.exists()) {
+        throw new Error('CONFLICT: Trip no longer exists.');
+      }
+      const tripData = tripSnap.data() as Trip;
+      if (tripData.baseCurrency !== currency) {
+        throw new Error(`CONFLICT: Settlement currency (${currency}) does not match trip currency (${tripData.baseCurrency}).`);
+      }
+      if (!fromSnap.exists() || !toSnap.exists()) {
+        throw new Error('CONFLICT: Both settlement participants must belong to this trip.');
+      }
+
+      const settledAt = nextStatus === 'settled' ? new Date().toISOString().slice(0, 19) : '';
+
+      if (!existingSnap.exists()) {
+        tx.set(ref, {
+          id: settlementId,
+          tripId,
+          fromMemberId,
+          toMemberId,
+          amountMinor,
+          currency,
+          status: nextStatus,
+          settledAt,
+          markedBy: actorUid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        const current = existingSnap.data() as SettlementRecord;
+        if (current.status === 'settled' && nextStatus === 'settled') {
+          throw new Error('CONFLICT: This settlement has already been marked paid.');
+        }
+        if (current.currency !== currency || current.amountMinor !== amountMinor) {
+          throw new Error('CONFLICT: Settlement balance changed after recent edits. Refreshing latest plan.');
+        }
+        tx.update(ref, {
+          status: nextStatus,
+          settledAt,
+          markedBy: actorUid,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
       const logId = generateSafeId('log');
-      batch.set(doc(db, 'trips', tripId, 'activityLogs', logId), {
+      tx.set(doc(db, 'trips', tripId, 'activityLogs', logId), {
         id: logId,
         tripId,
         actorUid,
         actorName: actorName.slice(0, SCHEMA_LIMITS.DISPLAY_NAME_MAX),
-        action: 'Settlement Marked',
+        action: nextStatus === 'settled' ? 'Settlement Marked Paid' : 'Settlement Reopened',
         details: `${transferLabel} marked as ${nextStatus}.`,
         createdAt: serverTimestamp(),
       });
-      await batch.commit();
-    } else {
-      await updateDoc(ref, {
-        status: nextStatus,
-        settledAt: nextStatus === 'settled' ? new Date().toISOString().slice(0, 19) : '',
-        markedBy: actorUid,
-        updatedAt: serverTimestamp(),
-      });
-    }
+    });
   } catch (error) {
+    if (error instanceof Error && error.message.startsWith('CONFLICT:')) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.WRITE, `trips/${tripId}/settlements/${settlementId}`);
   }
 }

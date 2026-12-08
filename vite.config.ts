@@ -40,11 +40,40 @@ export default defineConfig(() => {
             if (id.includes('node_modules/firebase')) {
               return 'vendor-firebase';
             }
+            if (
+              id.includes('node_modules/recharts/es6/cartesian') ||
+              id.includes('node_modules/recharts/es6/polar') ||
+              id.includes('node_modules/recharts/es6/shape')
+            ) {
+              return 'vendor-charts-layers';
+            }
+            if (
+              id.includes('node_modules/recharts/es6/state') ||
+              id.includes('node_modules/recharts/es6/synchronisation') ||
+              id.includes('node_modules/recharts/es6/context') ||
+              id.includes('node_modules/@reduxjs') ||
+              id.includes('node_modules/react-redux') ||
+              id.includes('node_modules/redux') ||
+              id.includes('node_modules/reselect') ||
+              id.includes('node_modules/immer')
+            ) {
+              return 'vendor-charts-state';
+            }
             if (id.includes('node_modules/recharts')) {
               return 'vendor-charts';
             }
-            if (id.includes('node_modules/d3-') || id.includes('node_modules/victory-vendor')) {
+            if (
+              id.includes('node_modules/d3-') ||
+              id.includes('node_modules/victory-vendor') ||
+              id.includes('node_modules/internmap')
+            ) {
               return 'vendor-d3';
+            }
+            if (id.includes('node_modules/es-toolkit') || id.includes('node_modules/lodash')) {
+              return 'vendor-utils';
+            }
+            if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) {
+              return 'vendor-motion';
             }
             if (id.includes('node_modules/lucide-react')) {
               return 'vendor-icons';

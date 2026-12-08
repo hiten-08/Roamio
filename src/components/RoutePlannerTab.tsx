@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -32,6 +32,7 @@ import {
 } from '../engine/route';
 import { generateSafeId } from '../services/firestoreTripService';
 import { auth, formatUserFacingError } from '../lib/firebase';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 
 interface StopGuide {
   stopName: string;
@@ -123,18 +124,16 @@ export function RoutePlannerTab({
   const [stopGuides, setStopGuides] = useState<StopGuide[]>([]);
   const [legEstimates, setLegEstimates] = useState<LegEstimate[]>([]);
 
-  useEffect(() => {
-    if (editingStop === null && insertAtIndex === null && !editingLeg) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setEditingStop(null);
-        setInsertAtIndex(null);
-        setEditingLeg(null);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [editingStop, insertAtIndex, editingLeg]);
+  const stopDialogRef = useRef<HTMLDivElement>(null);
+  const legDialogRef = useRef<HTMLDivElement>(null);
+  const isStopDialogOpen = editingStop !== null || insertAtIndex !== null;
+  const closeStopDialog = useCallback(() => {
+    setEditingStop(null);
+    setInsertAtIndex(null);
+  }, []);
+  const closeLegDialog = useCallback(() => setEditingLeg(null), []);
+  useAccessibleDialog(isStopDialogOpen, closeStopDialog, stopDialogRef);
+  useAccessibleDialog(Boolean(editingLeg), closeLegDialog, legDialogRef);
 
   const openAddStopModal = (index: number) => {
     setEditingStop(null);
@@ -328,7 +327,7 @@ export function RoutePlannerTab({
         },
         body: JSON.stringify({
           tripName: trip.name,
-          stops: orderedStops.map((s) => ({ name: s.name, notes: s.notes })),
+          stops: orderedStops.map((s) => ({ name: s.name })),
           legs: legPayloads,
         }),
       });
@@ -721,11 +720,14 @@ export function RoutePlannerTab({
           aria-labelledby="stop-modal-title"
           className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-100">
+          <div
+            ref={stopDialogRef}
+            className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-100"
+          >
             <div className="flex items-center justify-between mb-4">
-              <h3 id="stop-modal-title" className="text-lg font-bold text-white">
+              <h2 id="stop-modal-title" className="text-lg font-bold text-white">
                 {editingStop ? `Edit Stop: ${editingStop.name}` : `Insert Stop #${(insertAtIndex ?? 0) + 1}`}
-              </h3>
+              </h2>
               <button
                 type="button"
                 onClick={() => {
@@ -865,9 +867,12 @@ export function RoutePlannerTab({
           aria-labelledby="leg-modal-title"
           className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-100">
+          <div
+            ref={legDialogRef}
+            className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-100"
+          >
             <div className="flex items-center justify-between mb-4">
-              <h3 id="leg-modal-title" className="text-lg font-bold text-white">Leg Details: {editingLeg.label}</h3>
+              <h2 id="leg-modal-title" className="text-lg font-bold text-white">Leg Details: {editingLeg.label}</h2>
               <button
                 type="button"
                 onClick={() => setEditingLeg(null)}

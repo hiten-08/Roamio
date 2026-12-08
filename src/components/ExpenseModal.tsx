@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BedDouble,
   ShieldAlert,
@@ -28,6 +28,7 @@ import {
   validateExactSplitMinor,
 } from '../engine/money';
 import { formatUserFacingError } from '../lib/firebase';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 
 interface ExpenseModalProps {
   currency: CurrencyCode;
@@ -108,14 +109,8 @@ export function ExpenseModal({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useAccessibleDialog(true, onClose, dialogRef);
 
   const normalizedTs =
     expenseTimestamp.length === 16 ? `${expenseTimestamp}:00` : expenseTimestamp;
@@ -292,7 +287,10 @@ export function ExpenseModal({
       aria-labelledby="expense-modal-title"
       className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
     >
-      <div className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-xl w-full p-6 max-h-[92vh] overflow-y-auto shadow-2xl text-slate-100">
+      <div
+        ref={dialogRef}
+        className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-xl w-full p-6 max-h-[92vh] overflow-y-auto shadow-2xl text-slate-100"
+      >
         <div className="flex items-center justify-between mb-5">
           <h2 id="expense-modal-title" className="text-xl font-bold text-white">
             {initialExpense ? 'Edit Expense' : 'Quick Expense Entry'}
