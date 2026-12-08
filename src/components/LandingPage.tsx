@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Reveal } from './Reveal';
+import heroJourneyImg from '../assets/images/hero_tripsplit_journey_1796721411719.jpg';
+import rajasthanBannerImg from '../assets/images/rajasthan_demo_banner_1796721411586.jpg';
 
 interface LandingPageProps {
   onOpenDemo: () => void;
@@ -192,7 +194,7 @@ export function LandingPage({
               <div className="relative h-80 lg:h-full min-h-[380px] rounded-2xl overflow-hidden border border-white/15 bg-slate-950 shadow-[0_24px_60px_rgba(2,6,23,0.65)]">
                 {!heroImgFailed ? (
                   <img
-                    src="/src/assets/images/hero_tripsplit_journey_1796721411719.jpg"
+                    src={heroJourneyImg}
                     alt="Scenic mountain highway winding at twilight golden hour"
                     referrerPolicy="no-referrer"
                     onError={() => setHeroImgFailed(true)}
@@ -519,7 +521,7 @@ export function LandingPage({
               <div className="h-64 lg:h-full min-h-[300px] rounded-2xl overflow-hidden border border-white/15 bg-slate-900 shadow-2xl">
                 {!demoImgFailed ? (
                   <img
-                    src="/src/assets/images/rajasthan_demo_banner_1796721411586.jpg"
+                    src={rajasthanBannerImg}
                     alt="Warm sandstone palace arches in Jaipur, Rajasthan"
                     referrerPolicy="no-referrer"
                     onError={() => setDemoImgFailed(true)}
