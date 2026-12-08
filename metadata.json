@@ -1,0 +1,6 @@
+{
+  "name": "TripSplit",
+  "description": "Every Stop. Every Expense. Everyone Accounted For. Collaborative group trip planner with multi-stop routes, dynamic membership, and smart debt settlement.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

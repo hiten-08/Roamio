@@ -1,11 +1,46 @@
-<div align="center">
+# TripSplit
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**Every Stop. Every Expense. Everyone Accounted For.**
 
-  <h1>Built with AI Studio</h2>
+TripSplit is a collaborative group trip planner with multi-stop route management, dynamic mid-trip membership, integer minor-unit expense splitting, live balances, and minimum-transaction debt settlement.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Problem Statement
+Group trips rarely stay a simple A-to-B journey with a static list of travelers. Friends join mid-trip, leave early, insert intermediate stops, change travel modes per leg, and pay uneven or fixed advance costs. TripSplit models these real-world dynamics deterministically in real time.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Key Features
+- **Multi-User Collaboration & RBAC:** Google Sign-In via Firebase Auth, real-time Cloud Firestore `onSnapshot` listeners, shareable invite links (`?join=CODE`) & 8-character join codes, and strict `Trip Admin` vs. `Member` roles enforced in `firestore.rules`.
+- **Multi-Stop Route Planner:** Unlimited intermediate stops, insert-between-stops workflow, stop reordering/deletion, independent travel modes per leg (`car`, `bus`, `train`, `flight`, `bike`, `walking`), planned arrival/departure timestamps, stay durations, and an offline SVG topological route map.
+- **Dynamic Membership & Late-Joiner Logic:** Records `joinedAt` and `leftAt` timestamps per member. Expenses dated before a member joined or after they left exclude them automatically by default (with optional Trip Admin override).
+- **Deterministic Minor-Unit Financial Engine:** Stores all amounts in integer minor units (e.g., paise for INR). Supports equal splits (with deterministic remainder distribution) and exact splits (with strict sum validation).
+- **Live Balances & Analytics:** Real-time Paid, Consumed, and Net Balance tracking plus Recharts visualizations (Category Breakdown, Day-Wise Spending Trend, Paid vs. Consumed).
+- **Minimum-Transaction Settlement:** Eliminates circular debts (`A -> B -> C -> A`) using optimal backtracking for small groups (`<= 12` non-zero balances) and greedy matching fallback for larger groups.
+- **Extra Features:** Isolated interactive **Rajasthan Heritage Loop** demo sandbox, CSV export, Print/PDF settlement report, chronological activity timeline, and optional server-side Gemini route/food/recap concierge (`@google/genai`).
 
-</div>
+## Tech Stack
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, Recharts
+- **Backend & Persistence:** Express (`server.ts`), Firebase Auth (Google Sign-In), Cloud Firestore, Firestore Security Rules
+- **AI Concierge (Non-Financial Only):** Google GenAI SDK (`gemini-4-hydrogen`) via `/api/gemini/*`
+- **Testing:** Vitest (`src/engine/__tests__/engine.test.ts`), ESLint Security Rules (`@firebase/eslint-plugin-security-rules`)
+
+## Database Model
+- `/users/{userId}` & `/users/{userId}/tripRefs/{tripId}`
+- `/invitations/{inviteCode}`
+- `/trips/{tripId}` with subcollections: `members`, `stops`, `routeLegs`, `expenses`, `settlements`, `activityLogs`
+
+## Late-Joiner & Settlement Logic
+- **Eligibility:** A member is eligible by default when `joinedAt <= expenseTimestamp` and (`leftAt` is empty or `expenseTimestamp <= leftAt`). Fixed advance expenses retain their explicit participant list and never auto-add later joiners.
+- **Settlement:** All net balances are verified to sum to `0`. Exact opposite pairs cancel first; remaining balances up to 12 members are solved via optimal backtracking search so debtors never pay more than their net debt and circular debts collapse to zero transfers.
+
+## Local Setup
+1. Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (optional, only for AI travel guides/recaps).
+2. Ensure `firebase-applet-config.json` is configured for your Firebase project and deploy `firestore.rules`.
+3. Install dependencies and start the server:
+   ```bash
+   npm install
+   npm run dev
+   ```
+4. Run unit tests and type checks:
+   ```bash
+   npm test
+   npm run lint
+   ```
