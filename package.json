@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "tripsplit",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -9,11 +9,13 @@
     "start": "node server.ts",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:rules": "vitest run firestore.rules.test.ts",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@google/genai": "^3.8.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
@@ -21,13 +23,15 @@
     "eslint": "^10.16.0",
     "express": "^4.21.2",
     "firebase": "^13.4.0",
+    "firebase-admin": "^14.5.1",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "recharts": "^3.11.3",
     "vite": "^8.3.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",

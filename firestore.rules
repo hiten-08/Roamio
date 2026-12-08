@@ -407,7 +407,8 @@ service cloud.firestore {
             existing().isActive == true &&
             existing().useCount < existing().maxUses &&
             incoming().useCount == existing().useCount + 1 &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['useCount', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['useCount', 'updatedAt']) &&
+            existsAfter(/databases/$(database)/documents/trips/$(existing().tripId)/members/$(request.auth.uid))
           )
         );
       allow delete: if isValidCode(inviteCode) && resource != null && isTripAdmin(existing().tripId);
@@ -502,7 +503,9 @@ service cloud.firestore {
               get(/databases/$(database)/documents/invitations/$(incoming().inviteCode)).data.tripId == tripId &&
               get(/databases/$(database)/documents/invitations/$(incoming().inviteCode)).data.isActive == true &&
               get(/databases/$(database)/documents/invitations/$(incoming().inviteCode)).data.useCount <
-                get(/databases/$(database)/documents/invitations/$(incoming().inviteCode)).data.maxUses
+                get(/databases/$(database)/documents/invitations/$(incoming().inviteCode)).data.maxUses &&
+              getAfter(/databases/$(database)/documents/invitations/$(incoming().inviteCode)).data.useCount ==
+                get(/databases/$(database)/documents/invitations/$(incoming().inviteCode)).data.useCount + 1
             )
           );
         allow update: if isVerifiedUser() &&
@@ -693,6 +696,7 @@ service cloud.firestore {
           isTripMember(tripId) &&
           incoming().id == settlementId &&
           incoming().tripId == tripId &&
+          incoming().markedBy == request.auth.uid &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time;
         allow update: if isVerifiedUser() &&
@@ -708,6 +712,7 @@ service cloud.firestore {
           incoming().amountMinor == existing().amountMinor &&
           incoming().currency == existing().currency &&
           incoming().createdAt == existing().createdAt &&
+          incoming().markedBy == request.auth.uid &&
           incoming().updatedAt == request.time &&
           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'settledAt', 'markedBy', 'updatedAt']);
         allow delete: if isValidId(tripId) && isValidId(settlementId) && isTripAdmin(tripId);

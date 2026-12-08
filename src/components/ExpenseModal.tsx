@@ -319,10 +319,11 @@ export function ExpenseModal({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label htmlFor="expense-title-input" className="block text-xs font-semibold text-slate-300 mb-1">
                 Expense Title
               </label>
               <input
+                id="expense-title-input"
                 type="text"
                 required
                 maxLength={SCHEMA_LIMITS.EXPENSE_TITLE_MAX}
@@ -333,10 +334,11 @@ export function ExpenseModal({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label htmlFor="expense-amount-input" className="block text-xs font-semibold text-slate-300 mb-1">
                 Amount ({symbol})
               </label>
               <input
+                id="expense-amount-input"
                 type="text"
                 inputMode="decimal"
                 required
@@ -349,14 +351,15 @@ export function ExpenseModal({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+            <span id="expense-category-label" className="block text-xs font-semibold text-slate-300 mb-1.5">
               Category
-            </label>
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+            </span>
+            <div role="group" aria-labelledby="expense-category-label" className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
               {EXPENSE_CATEGORIES.map((cat) => (
                 <button
                   key={cat}
                   type="button"
+                  aria-pressed={category === cat}
                   onClick={() => setCategory(cat)}
                   className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                     category === cat
@@ -373,10 +376,11 @@ export function ExpenseModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label htmlFor="expense-timestamp-input" className="block text-xs font-semibold text-slate-300 mb-1">
                 Date & Time
               </label>
               <input
+                id="expense-timestamp-input"
                 type="datetime-local"
                 required
                 value={expenseTimestamp}
@@ -385,10 +389,11 @@ export function ExpenseModal({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label htmlFor="expense-payer-select" className="block text-xs font-semibold text-slate-300 mb-1">
                 Paid By (One Payer)
               </label>
               <select
+                id="expense-payer-select"
                 value={payerMemberId}
                 onChange={(e) => setPayerMemberId(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-950/80 border border-white/15 text-white rounded-lg text-sm"
@@ -418,9 +423,10 @@ export function ExpenseModal({
               <span className="text-xs font-semibold text-slate-300">
                 Split Among Participants ({selectedIds.length} selected)
               </span>
-              <div className="flex items-center gap-1 p-1 bg-slate-950/70 border border-white/10 rounded-lg">
+              <div role="group" aria-label="Split calculation method" className="flex items-center gap-1 p-1 bg-slate-950/70 border border-white/10 rounded-lg">
                 <button
                   type="button"
+                  aria-pressed={splitType === 'equal'}
                   onClick={() => setSplitType('equal')}
                   className={`px-3 py-1 text-xs font-medium rounded-md cursor-pointer transition-colors ${
                     splitType === 'equal'
@@ -432,6 +438,7 @@ export function ExpenseModal({
                 </button>
                 <button
                   type="button"
+                  aria-pressed={splitType === 'exact'}
                   onClick={switchToExactSplit}
                   className={`px-3 py-1 text-xs font-medium rounded-md cursor-pointer transition-colors ${
                     splitType === 'exact'
@@ -504,6 +511,7 @@ export function ExpenseModal({
                       <input
                         type="text"
                         inputMode="decimal"
+                        aria-label={`Exact amount for ${m.displayName}`}
                         placeholder="0.00"
                         value={exactInputs[m.id] ?? ''}
                         onChange={(e) =>
@@ -518,7 +526,10 @@ export function ExpenseModal({
             </div>
 
             {parsedTotalMinor > 0 && (
-              <div className="mt-3 px-3 py-2 rounded-lg bg-slate-950/60 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
+              <div
+                aria-live="polite"
+                className="mt-3 px-3 py-2 rounded-lg bg-slate-950/60 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums"
+              >
                 <span className="text-slate-300">
                   Total: <strong className="text-white">{formatMinorUnits(parsedTotalMinor, currency)}</strong>
                 </span>
@@ -538,10 +549,11 @@ export function ExpenseModal({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
+            <label htmlFor="expense-notes-input" className="block text-xs font-semibold text-slate-300 mb-1">
               Notes (Optional)
             </label>
             <input
+              id="expense-notes-input"
               type="text"
               maxLength={SCHEMA_LIMITS.EXPENSE_NOTES_MAX}
               placeholder="Receipt note, vendor, or context..."

@@ -483,4 +483,161 @@ describe('TripSplit Route Planner Engine (Section 4.3 & Section 9)', () => {
     expect(reconciled.legsToKeep.map((l) => l.id)).toEqual(['l3']);
     expect(reconciled.legIdsToDelete).toEqual(['l1', 'l2']);
   });
+
+  it('Handles 0-stop, 1-stop, reversed pairs, index clamping, and out-of-bounds reorder safely', () => {
+    const emptyRec = reconcileRouteLegs('t1', [], baseLegs, 'car');
+    expect(emptyRec.orderedLegs).toEqual([]);
+    expect(emptyRec.legIdsToDelete).toEqual(['l1', 'l2', 'l3']);
+
+    const oneStopRec = reconcileRouteLegs('t1', [baseStops[0]], baseLegs, 'car');
+    expect(oneStopRec.orderedLegs).toEqual([]);
+    expect(oneStopRec.legIdsToDelete).toEqual(['l1', 'l2', 'l3']);
+
+    // Reversing A->B to B->A must never reuse the forward A->B leg metadata
+    const reversed = [baseStops[1], baseStops[0]]; // Jaipur -> Delhi
+    const reversedRec = reconcileRouteLegs('t1', reversed, baseLegs, 'train');
+    expect(reversedRec.legsToKeep).toEqual([]);
+    expect(reversedRec.legIdsToDelete).toEqual(['l1', 'l2', 'l3']);
+    expect(reversedRec.legsToCreate).toHaveLength(1);
+    expect(reversedRec.legsToCreate[0]).toMatchObject({
+      fromStopId: 'jaipur',
+      toStopId: 'delhi',
+      travelMode: 'train',
+    });
+
+    const newStop: Stop = {
+      id: 'agra',
+      tripId: 't1',
+      name: 'Agra',
+      order: 99,
+      arrivalTime: '',
+      departureTime: '',
+      stayDurationMinutes: 60,
+      notes: '',
+      updatedBy: 'u1',
+      version: 1,
+    };
+    const clampedStart = insertStopAt(baseStops, -5, newStop);
+    expect(clampedStart[0].id).toBe('agra');
+    expect(clampedStart.map((s) => s.order)).toEqual([0, 1, 2, 3, 4]);
+
+    const clampedEnd = insertStopAt(baseStops, 999, newStop);
+    expect(clampedEnd[clampedEnd.length - 1].id).toBe('agra');
+
+    const unchanged = reorderStopsList(baseStops, -1, 2);
+    expect(unchanged.map((s) => s.id)).toEqual(['delhi', 'jaipur', 'pushkar', 'udaipur']);
+
+    const nonExistentRemove = removeStopById(baseStops, 'missing_stop');
+    expect(nonExistentRemove.map((s) => s.id)).toEqual(['delhi', 'jaipur', 'pushkar', 'udaipur']);
+  });
 });
+
+describe('TripSplit Financial Edge-Case Hardening', () => {
+  it('Handles floating-point tricky inputs, JPY 0-decimals, negative strings, and rejects invalid formats', () => {
+    expect(toMinorUnits(19.99, 'USD')).toBe(1999);
+    expect(toMinorUnits(0.1 + 0.2, 'USD')).toBe(30);
+    expect(toMinorUnits('0', 'INR')).toBe(0);
+    expect(toMinorUnits('-125.50', 'EUR')).toBe(-12550);
+    expect(toMinorUnits('2500', 'JPY')).toBe(2500);
+    expect(formatMinorUnits(2500, 'JPY')).toBe('¥2,500');
+    expect(formatMinorUnits(-5050, 'USD')).toBe('-$50.50');
+    expect(formatMinorUnits(5050, 'USD', { showPlus: true })).toBe('+$50.50');
+
+    expect(() => toMinorUnits('10.123', 'USD')).toThrow();
+    expect(() => toMinorUnits('10.5', 'JPY')).toThrow();
+    expect(() => toMinorUnits('abc', 'INR')).toThrow();
+    expect(() => toMinorUnits('', 'INR')).toThrow();
+    expect(() => toMinorUnits('.50', 'INR')).toThrow();
+    expect(() => toMinorUnits('999999999999999999', 'INR')).toThrow();
+  });
+
+  it('Enforces timezone-normalized eligibility and rejects malformed timestamps', () => {
+    // 2026-12-01T08:00:00+05:30 === 2026-12-01T02:30:00Z
+    const neha = makeMember('neha', 'Neha', '2026-12-01T08:00:00+05:30');
+    expect(isMemberEligibleForExpense(neha, '2026-12-01T02:30:00Z')).toBe(true);
+    expect(isMemberEligibleForExpense(neha, '2026-12-01T02:29:59Z')).toBe(false);
+    expect(isMemberEligibleForExpense(neha, 'not-a-timestamp')).toBe(false);
+  });
+
+  it('Throws if ledger or exact-split invariants are violated and validates zero/negative shares', () => {
+    expect(validateExactSplitMinor(0, { a: 0 }).valid).toBe(false);
+    expect(validateExactSplitMinor(100, {}).valid).toBe(false);
+    expect(validateExactSplitMinor(100, { a: -10, b: 110 }).valid).toBe(false);
+    expect(validateExactSplitMinor(100, { a: 33.3, b: 66.7 }).valid).toBe(false);
+
+    const a = makeMember('a', 'Alice', '2026-12-01T08:00:00');
+    const b = makeMember('b', 'Bob', '2026-12-01T08:00:00');
+    const brokenExpense: Expense = {
+      id: 'exp_broken',
+      tripId: 'trip_1',
+      title: 'Corrupted',
+      amountMinor: 1000,
+      currency: 'INR',
+      category: 'Other',
+      expenseTimestamp: '2026-12-01T10:00:00',
+      payerMemberId: 'a',
+      splitType: 'exact',
+      participantMemberIds: ['a', 'b'],
+      sharesMinor: { a: 400, b: 400 }, // 800 != 1000
+      isFixedAdvance: false,
+      overriddenMemberIds: [],
+      notes: '',
+      createdBy: 'uid_a',
+      version: 1,
+    };
+
+    expect(() => computeMemberBalances([a, b], [brokenExpense])).toThrow(
+      /Financial invariant violated/
+    );
+    expect(() =>
+      simplifyDebts([
+        {
+          memberId: 'a',
+          displayName: 'Alice',
+          avatarColor: '#000',
+          role: 'admin',
+          status: 'active',
+          paidMinor: 100,
+          consumedMinor: 0,
+          netBalanceMinor: 100,
+        },
+      ])
+    ).toThrow(/Cannot settle unbalanced ledger/);
+  });
+
+  it('Exact backtracking solver beats greedy (4 vs 5 transfers) when no opposite pairs exist', () => {
+    // 15 = 9 + 6, 13 = 10 + 3 -> 4 transfers optimal (greedy matching max creditor 15 to max debtor -10 takes 5 transfers)
+    const specs: Array<[string, number]> = [
+      ['m1', 1500],
+      ['m2', 1300],
+      ['m3', -1000],
+      ['m4', -900],
+      ['m5', -600],
+      ['m6', -300],
+    ];
+    const balances = specs.map(([id, net]) => ({
+      memberId: id,
+      displayName: id.toUpperCase(),
+      avatarColor: '#0F172A',
+      role: 'member' as const,
+      status: 'active' as const,
+      paidMinor: net > 0 ? net : 0,
+      consumedMinor: net < 0 ? -net : 0,
+      netBalanceMinor: net,
+    }));
+
+    const plan = simplifyDebts(balances);
+    expect(plan.algorithm).toBe('exact-backtracking');
+    expect(plan.isGuaranteedOptimal).toBe(true);
+    expect(plan.transfers).toHaveLength(4);
+
+    // Verify all balances settle to 0
+    const residual = new Map(balances.map((b) => [b.memberId, b.netBalanceMinor]));
+    for (const t of plan.transfers) {
+      residual.set(t.fromMemberId, (residual.get(t.fromMemberId) ?? 0) + t.amountMinor);
+      residual.set(t.toMemberId, (residual.get(t.toMemberId) ?? 0) - t.amountMinor);
+    }
+    expect(Array.from(residual.values()).every((v) => v === 0)).toBe(true);
+  });
+});
+

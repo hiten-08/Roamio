@@ -1,16 +1,32 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { DynamicBackdrop } from './components/DynamicBackdrop';
 import { LandingPage } from './components/LandingPage';
-import { Dashboard } from './components/Dashboard';
-import { TripWorkspace } from './components/TripWorkspace';
+
+const Dashboard = lazy(() =>
+  import('./components/Dashboard').then((mod) => ({ default: mod.Dashboard }))
+);
+const TripWorkspace = lazy(() =>
+  import('./components/TripWorkspace').then((mod) => ({ default: mod.TripWorkspace }))
+);
 
 type AppView =
   | { kind: 'landing' }
   | { kind: 'dashboard' }
   | { kind: 'demo' }
   | { kind: 'trip'; tripId: string };
+
+function ViewFallback({ label }: { label: string }) {
+  return (
+    <div className="min-h-screen flex items-center justify-center p-6" role="status" aria-live="polite">
+      <div className="bg-slate-900/75 backdrop-blur-xl border border-white/15 rounded-2xl px-8 py-7 text-center shadow-2xl">
+        <div className="w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+        <p className="text-sm font-medium text-slate-200">{label}</p>
+      </div>
+    </div>
+  );
+}
 
 function TripSplitApp() {
   const { user, authReady } = useAuth();
@@ -45,6 +61,13 @@ function TripSplitApp() {
 
   return (
     <div className="relative min-h-screen text-slate-100">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-orange-500 focus:text-white focus:rounded-lg focus:text-sm focus:font-semibold focus:shadow-xl"
+      >
+        Skip to main content
+      </a>
+
       <DynamicBackdrop
         activeTheme={
           view.kind === 'dashboard'
@@ -57,38 +80,39 @@ function TripSplitApp() {
 
       <div className="relative z-10 min-h-screen flex flex-col">
         {!authReady ? (
-          <div className="min-h-screen flex items-center justify-center p-6">
-            <div className="bg-slate-900/75 backdrop-blur-xl border border-white/15 rounded-2xl px-8 py-7 text-center shadow-2xl">
-              <div className="w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-              <p className="text-sm font-medium text-slate-200">Initializing TripSplit...</p>
-            </div>
-          </div>
+          <ViewFallback label="Initializing TripSplit..." />
         ) : view.kind === 'demo' ? (
-          <TripWorkspace
-            mode="demo"
-            onBack={() => setView(user ? { kind: 'dashboard' } : { kind: 'landing' })}
-            onSwitchToTrip={(tripId) => setView({ kind: 'trip', tripId })}
-          />
+          <Suspense fallback={<ViewFallback label="Loading Demo Sandbox..." />}>
+            <TripWorkspace
+              mode="demo"
+              onBack={() => setView(user ? { kind: 'dashboard' } : { kind: 'landing' })}
+              onSwitchToTrip={(tripId) => setView({ kind: 'trip', tripId })}
+            />
+          </Suspense>
         ) : view.kind === 'trip' && user ? (
-          <TripWorkspace
-            mode="firestore"
-            tripId={view.tripId}
-            onBack={() => setView({ kind: 'dashboard' })}
-            onSwitchToTrip={(tripId) => setView({ kind: 'trip', tripId })}
-          />
+          <Suspense fallback={<ViewFallback label="Loading Trip Workspace..." />}>
+            <TripWorkspace
+              mode="firestore"
+              tripId={view.tripId}
+              onBack={() => setView({ kind: 'dashboard' })}
+              onSwitchToTrip={(tripId) => setView({ kind: 'trip', tripId })}
+            />
+          </Suspense>
         ) : view.kind === 'dashboard' && user ? (
-          <Dashboard
-            onSelectTrip={(tripId) => setView({ kind: 'trip', tripId })}
-            onOpenDemo={() => setView({ kind: 'demo' })}
-            onBackHome={() => setView({ kind: 'landing' })}
-            initialJoinCode={pendingJoinCode}
-            onConsumeJoinCode={() => {
-              setPendingJoinCode(null);
-              if (typeof window !== 'undefined' && window.location.search) {
-                window.history.replaceState({}, '', window.location.pathname);
-              }
-            }}
-          />
+          <Suspense fallback={<ViewFallback label="Loading Dashboard..." />}>
+            <Dashboard
+              onSelectTrip={(tripId) => setView({ kind: 'trip', tripId })}
+              onOpenDemo={() => setView({ kind: 'demo' })}
+              onBackHome={() => setView({ kind: 'landing' })}
+              initialJoinCode={pendingJoinCode}
+              onConsumeJoinCode={() => {
+                setPendingJoinCode(null);
+                if (typeof window !== 'undefined' && window.location.search) {
+                  window.history.replaceState({}, '', window.location.pathname);
+                }
+              }}
+            />
+          </Suspense>
         ) : (
           <LandingPage
             onOpenDemo={() => setView({ kind: 'demo' })}

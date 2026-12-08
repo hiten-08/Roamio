@@ -145,9 +145,10 @@ export function ExpensesTab({
       {/* Search & Category Filter Controls */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-sm">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
           <input
             type="text"
+            aria-label="Search expenses"
             placeholder="Search expenses..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -155,9 +156,14 @@ export function ExpensesTab({
           />
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-slate-900/70 backdrop-blur border border-white/12 rounded-lg overflow-x-auto">
+        <div
+          role="group"
+          aria-label="Filter expenses by category"
+          className="flex items-center gap-1 p-1 bg-slate-900/70 backdrop-blur border border-white/12 rounded-lg overflow-x-auto"
+        >
           <button
             type="button"
+            aria-pressed={categoryFilter === 'All'}
             onClick={() => setCategoryFilter('All')}
             className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer transition-colors ${
               categoryFilter === 'All'
@@ -171,6 +177,7 @@ export function ExpensesTab({
             <button
               key={cat}
               type="button"
+              aria-pressed={categoryFilter === cat}
               onClick={() => setCategoryFilter(cat)}
               className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer transition-colors ${
                 categoryFilter === cat

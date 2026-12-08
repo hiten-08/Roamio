@@ -886,6 +886,22 @@ export async function saveExpenseInFirestore(
   actorUid: string,
   actorName: string
 ): Promise<void> {
+  if (
+    !Number.isInteger(expense.amountMinor) ||
+    expense.amountMinor <= 0 ||
+    expense.amountMinor > SCHEMA_LIMITS.MAX_AMOUNT_MINOR
+  ) {
+    throw new Error('Expense amount must be a positive integer within schema limits.');
+  }
+  const shareValues = Object.values(expense.sharesMinor);
+  if (
+    shareValues.length === 0 ||
+    shareValues.some((v) => !Number.isInteger(v) || v < 0) ||
+    shareValues.reduce((sum, v) => sum + v, 0) !== expense.amountMinor
+  ) {
+    throw new Error('Participant shares must be non-negative integers summing to the expense total.');
+  }
+
   const isNew = !expense.id;
   const expenseId = expense.id || generateSafeId('exp');
   const expRef = doc(db, 'trips', tripId, 'expenses', expenseId);

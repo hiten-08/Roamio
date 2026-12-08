@@ -32,7 +32,7 @@ import {
   computeTripAnalytics,
   formatMinorUnits,
 } from '../engine/money';
-import { formatUserFacingError } from '../lib/firebase';
+import { auth, formatUserFacingError } from '../lib/firebase';
 
 interface AnalyticsSettlementTabProps {
   trip: Trip;
@@ -162,15 +162,24 @@ export function AnalyticsSettlementTab({
   };
 
   const handleGenerateSummary = async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      setAiError('Please sign in with Google to generate an AI Trip Recap.');
+      return;
+    }
     setAiLoading(true);
     setAiError(null);
     try {
+      const idToken = await currentUser.getIdToken();
       const topCat = [...analytics.categoryBreakdown].sort(
         (a, b) => b.amountMinor - a.amountMinor
       )[0];
       const res = await fetch('/api/gemini/trip-summary', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
         body: JSON.stringify({
           tripName: trip.name,
           startDate: trip.startDate,
@@ -225,6 +234,13 @@ export function AnalyticsSettlementTab({
 
   return (
     <div className="space-y-6">
+      <div className="hidden print:block border-b border-slate-300 pb-3 mb-4">
+        <div className="text-lg font-bold">TripSplit — {trip.name}</div>
+        <div className="text-xs text-slate-600">
+          {trip.origin} → {trip.destination} · {trip.startDate} to {trip.endDate} · {trip.baseCurrency}
+        </div>
+      </div>
+
       {/* Header & Actions */}
       <div className="flex flex-wrap items-center justify-between gap-4 no-print">
         <div>
@@ -358,14 +374,14 @@ export function AnalyticsSettlementTab({
             Ledger Sum: {formatMinorUnits(0, trip.baseCurrency)}
           </span>
         </div>
-        <table className="w-full text-left border-collapse min-w-[560px]">
+        <table aria-label="Member balances" className="w-full text-left border-collapse min-w-[560px]">
           <thead>
             <tr className="border-b border-white/10 bg-white/[0.03] text-xs font-semibold text-slate-300">
-              <th className="py-3 px-5">Member</th>
-              <th className="py-3 px-4 text-right">Paid</th>
-              <th className="py-3 px-4 text-right">Consumed</th>
-              <th className="py-3 px-4 text-right">Net Balance</th>
-              <th className="py-3 px-5 text-right">Standing</th>
+              <th scope="col" className="py-3 px-5">Member</th>
+              <th scope="col" className="py-3 px-4 text-right">Paid</th>
+              <th scope="col" className="py-3 px-4 text-right">Consumed</th>
+              <th scope="col" className="py-3 px-4 text-right">Net Balance</th>
+              <th scope="col" className="py-3 px-5 text-right">Standing</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/10 text-sm">
@@ -505,7 +521,11 @@ export function AnalyticsSettlementTab({
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Category Breakdown */}
-          <div className="bg-slate-900/65 backdrop-blur-xl border border-white/12 rounded-2xl p-5">
+          <div
+            role="region"
+            aria-label={`Category-wise expenditure chart in ${trip.baseCurrency}`}
+            className="bg-slate-900/65 backdrop-blur-xl border border-white/12 rounded-2xl p-5"
+          >
             <h3 className="text-sm font-bold text-white mb-4">
               Category-Wise Expenditure ({trip.baseCurrency})
             </h3>
@@ -523,7 +543,11 @@ export function AnalyticsSettlementTab({
           </div>
 
           {/* Day-wise Spending Trend */}
-          <div className="bg-slate-900/65 backdrop-blur-xl border border-white/12 rounded-2xl p-5">
+          <div
+            role="region"
+            aria-label={`Day-wise spending trend chart in ${trip.baseCurrency}`}
+            className="bg-slate-900/65 backdrop-blur-xl border border-white/12 rounded-2xl p-5"
+          >
             <h3 className="text-sm font-bold text-white mb-4">
               Day-Wise Spending Trend ({trip.baseCurrency})
             </h3>
@@ -554,7 +578,11 @@ export function AnalyticsSettlementTab({
           </div>
 
           {/* Paid vs Consumed per Member */}
-          <div className="bg-slate-900/65 backdrop-blur-xl border border-white/12 rounded-2xl p-5 lg:col-span-2">
+          <div
+            role="region"
+            aria-label={`Paid versus consumed comparison chart by member in ${trip.baseCurrency}`}
+            className="bg-slate-900/65 backdrop-blur-xl border border-white/12 rounded-2xl p-5 lg:col-span-2"
+          >
             <h3 className="text-sm font-bold text-white mb-4">
               Paid vs. Consumed Comparison by Member ({trip.baseCurrency})
             </h3>

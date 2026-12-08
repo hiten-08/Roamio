@@ -129,6 +129,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const result = await signInWithPopup(auth, googleProvider);
       if (result.user) {
         if (!result.user.emailVerified) {
+          await signOut(auth);
           setAuthError('Your Google account email is not verified. Please use a verified account.');
           return;
         }

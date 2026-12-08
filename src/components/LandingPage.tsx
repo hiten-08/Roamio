@@ -41,13 +41,13 @@ export function LandingPage({
       <header className="sticky top-0 z-30 bg-slate-950/70 backdrop-blur-xl border-b border-white/10">
         <div className="max-w-[1240px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
           <a
-            href="#top"
+            href="#main-content"
             className="text-xl font-bold tracking-tight text-white whitespace-nowrap shrink-0 font-display"
           >
             Trip<span className="text-orange-400">Split</span>
           </a>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+          <nav aria-label="Primary" className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
             <a href="#planning" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
               Collaboration
             </a>
@@ -135,7 +135,7 @@ export function LandingPage({
         </div>
       )}
 
-      <main id="top" className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         {/* Chapter 1: Hero — Deep Midnight Navy & Warm Amber/Orange Twilight */}
         <section data-bg-theme="hero" className="max-w-[1240px] mx-auto px-4 sm:px-6 pt-12 pb-16 lg:pt-16 lg:pb-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">

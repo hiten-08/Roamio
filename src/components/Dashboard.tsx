@@ -230,7 +230,7 @@ export function Dashboard({
             Trip<span className="text-orange-400">Split</span>
           </button>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+          <nav aria-label="Workspace navigation" className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
             <span className="text-white font-semibold whitespace-nowrap shrink-0">My Trips</span>
             <button
               type="button"
@@ -283,7 +283,7 @@ export function Dashboard({
         </div>
       </header>
 
-      <main className="max-w-[1240px] mx-auto w-full px-4 sm:px-6 py-10 flex-1">
+      <main id="main-content" tabIndex={-1} className="max-w-[1240px] mx-auto w-full px-4 sm:px-6 py-10 flex-1 focus:outline-none">
         <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
           <div>
             <p className="text-xs font-medium text-orange-300 mb-1">
@@ -491,10 +491,11 @@ export function Dashboard({
 
             <form onSubmit={handleCreateTrip} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="create-trip-name" className="block text-xs font-semibold text-slate-300 mb-1">
                   Trip Name
                 </label>
                 <input
+                  id="create-trip-name"
                   type="text"
                   required
                   maxLength={120}
@@ -507,10 +508,11 @@ export function Dashboard({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="create-trip-origin" className="block text-xs font-semibold text-slate-300 mb-1">
                     Origin City
                   </label>
                   <input
+                    id="create-trip-origin"
                     type="text"
                     required
                     maxLength={120}
@@ -521,10 +523,11 @@ export function Dashboard({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="create-trip-destination" className="block text-xs font-semibold text-slate-300 mb-1">
                     Final Destination
                   </label>
                   <input
+                    id="create-trip-destination"
                     type="text"
                     required
                     maxLength={120}
@@ -538,10 +541,11 @@ export function Dashboard({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="create-trip-start" className="block text-xs font-semibold text-slate-300 mb-1">
                     Start Date
                   </label>
                   <input
+                    id="create-trip-start"
                     type="date"
                     required
                     value={startDate}
@@ -550,10 +554,11 @@ export function Dashboard({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="create-trip-end" className="block text-xs font-semibold text-slate-300 mb-1">
                     End Date
                   </label>
                   <input
+                    id="create-trip-end"
                     type="date"
                     required
                     value={endDate}
@@ -565,10 +570,11 @@ export function Dashboard({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="create-trip-currency" className="block text-xs font-semibold text-slate-300 mb-1">
                     Base Currency
                   </label>
                   <select
+                    id="create-trip-currency"
                     value={baseCurrency}
                     onChange={(e) => setBaseCurrency(e.target.value as CurrencyCode)}
                     className="w-full px-3 py-2 bg-slate-950/80 border border-white/15 text-white rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
@@ -581,10 +587,11 @@ export function Dashboard({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="create-trip-mode" className="block text-xs font-semibold text-slate-300 mb-1">
                     Initial Leg Mode
                   </label>
                   <select
+                    id="create-trip-mode"
                     value={initialMode}
                     onChange={(e) => setInitialMode(e.target.value as TravelMode)}
                     className="w-full px-3 py-2 bg-slate-950/80 border border-white/15 text-white rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
@@ -644,11 +651,12 @@ export function Dashboard({
 
             <form onSubmit={handleJoinSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="join-trip-code" className="block text-xs font-semibold text-slate-300 mb-1">
                   Invitation Join Code
                 </label>
                 <div className="flex gap-2">
                   <input
+                    id="join-trip-code"
                     type="text"
                     required
                     placeholder="e.g., TS7K9M2P"
@@ -677,10 +685,11 @@ export function Dashboard({
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="join-trip-datetime" className="block text-xs font-semibold text-slate-300 mb-1">
                   Effective Join Date & Time
                 </label>
                 <input
+                  id="join-trip-datetime"
                   type="datetime-local"
                   required
                   value={joinDateTime}

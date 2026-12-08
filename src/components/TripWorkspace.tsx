@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowLeft,
@@ -48,11 +48,22 @@ import {
   TripMember,
 } from '../types/tripsplit';
 import { BackdropTheme } from './DynamicBackdrop';
-import { RoutePlannerTab } from './RoutePlannerTab';
-import { ExpensesTab } from './ExpensesTab';
-import { ExpenseModal } from './ExpenseModal';
-import { MembersTab } from './MembersTab';
-import { AnalyticsSettlementTab } from './AnalyticsSettlementTab';
+
+const RoutePlannerTab = lazy(() =>
+  import('./RoutePlannerTab').then((mod) => ({ default: mod.RoutePlannerTab }))
+);
+const ExpensesTab = lazy(() =>
+  import('./ExpensesTab').then((mod) => ({ default: mod.ExpensesTab }))
+);
+const ExpenseModal = lazy(() =>
+  import('./ExpenseModal').then((mod) => ({ default: mod.ExpenseModal }))
+);
+const MembersTab = lazy(() =>
+  import('./MembersTab').then((mod) => ({ default: mod.MembersTab }))
+);
+const AnalyticsSettlementTab = lazy(() =>
+  import('./AnalyticsSettlementTab').then((mod) => ({ default: mod.AnalyticsSettlementTab }))
+);
 
 type WorkspaceTab = 'overview' | 'route' | 'expenses' | 'members' | 'analytics';
 
@@ -689,7 +700,11 @@ export function TripWorkspace({
             </span>
           </div>
 
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-300">
+          <nav
+            role="tablist"
+            aria-label="Trip sections"
+            className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-300"
+          >
             {(
               [
                 ['overview', 'Overview'],
@@ -702,6 +717,8 @@ export function TripWorkspace({
               <button
                 key={key}
                 type="button"
+                role="tab"
+                aria-selected={activeTab === key}
                 onClick={() => setActiveTab(key)}
                 className={`py-5 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === key
@@ -732,7 +749,11 @@ export function TripWorkspace({
         </div>
 
         {/* Mobile Tab Strip */}
-        <div className="lg:hidden border-t border-white/10 px-4 flex items-center gap-1 overflow-x-auto">
+        <div
+          role="tablist"
+          aria-label="Trip sections mobile"
+          className="lg:hidden border-t border-white/10 px-4 flex items-center gap-1 overflow-x-auto"
+        >
           {(
             [
               ['overview', 'Overview'],
@@ -745,6 +766,8 @@ export function TripWorkspace({
             <button
               key={key}
               type="button"
+              role="tab"
+              aria-selected={activeTab === key}
               onClick={() => setActiveTab(key)}
               className={`px-3 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === key
@@ -758,7 +781,7 @@ export function TripWorkspace({
         </div>
       </header>
 
-      <main className="max-w-[1240px] mx-auto w-full px-4 sm:px-6 py-8 flex-1">
+      <main id="main-content" tabIndex={-1} className="max-w-[1240px] mx-auto w-full px-4 sm:px-6 py-8 flex-1 focus:outline-none">
         {error && (
           <div
             role="alert"
@@ -802,6 +825,7 @@ export function TripWorkspace({
                 <button
                   type="button"
                   onClick={() => void handleCopyInviteCode(trip.joinCode)}
+                  aria-live="polite"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-white/15 bg-white/8 text-slate-100 text-xs font-semibold rounded-lg hover:bg-white/15 cursor-pointer"
                 >
                   {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -979,78 +1003,88 @@ export function TripWorkspace({
           </div>
         )}
 
-        {activeTab === 'route' && (
-          <RoutePlannerTab
-            trip={trip}
-            stops={stops}
-            routeLegs={routeLegs}
-            canEdit={canEdit}
-            actorUid={actorUid}
-            onSaveRoute={handleSaveRoute}
-            onUpdateLeg={handleUpdateLeg}
-          />
-        )}
+        <Suspense
+          fallback={
+            <div className="bg-slate-900/65 backdrop-blur-xl border border-white/12 rounded-2xl p-10 text-center text-sm text-slate-300" role="status" aria-live="polite">
+              Loading section...
+            </div>
+          }
+        >
+          {activeTab === 'route' && (
+            <RoutePlannerTab
+              trip={trip}
+              stops={stops}
+              routeLegs={routeLegs}
+              canEdit={canEdit}
+              actorUid={actorUid}
+              onSaveRoute={handleSaveRoute}
+              onUpdateLeg={handleUpdateLeg}
+            />
+          )}
 
-        {activeTab === 'expenses' && (
-          <ExpensesTab
-            trip={trip}
-            members={members}
-            expenses={expenses}
-            canEdit={canEdit}
-            isAdmin={isAdmin}
-            actorUid={actorUid}
-            onAddExpense={() => {
-              setEditingExpense(null);
-              setShowExpenseModal(true);
-            }}
-            onEditExpense={(exp) => {
-              setEditingExpense(exp);
-              setShowExpenseModal(true);
-            }}
-            onDeleteExpense={handleDeleteExpense}
-          />
-        )}
+          {activeTab === 'expenses' && (
+            <ExpensesTab
+              trip={trip}
+              members={members}
+              expenses={expenses}
+              canEdit={canEdit}
+              isAdmin={isAdmin}
+              actorUid={actorUid}
+              onAddExpense={() => {
+                setEditingExpense(null);
+                setShowExpenseModal(true);
+              }}
+              onEditExpense={(exp) => {
+                setEditingExpense(exp);
+                setShowExpenseModal(true);
+              }}
+              onDeleteExpense={handleDeleteExpense}
+            />
+          )}
 
-        {activeTab === 'members' && (
-          <MembersTab
-            trip={trip}
-            members={members}
-            currentMember={currentMember}
-            isAdmin={isAdmin}
-            onAddCompanion={handleAddCompanion}
-            onUpdateMember={handleUpdateMember}
-            onLeaveSelf={handleLeaveSelf}
-          />
-        )}
+          {activeTab === 'members' && (
+            <MembersTab
+              trip={trip}
+              members={members}
+              currentMember={currentMember}
+              isAdmin={isAdmin}
+              onAddCompanion={handleAddCompanion}
+              onUpdateMember={handleUpdateMember}
+              onLeaveSelf={handleLeaveSelf}
+            />
+          )}
 
-        {activeTab === 'analytics' && (
-          <AnalyticsSettlementTab
-            trip={trip}
-            members={members}
-            stops={stops}
-            expenses={expenses}
-            settlements={settlements}
-            isAdmin={isAdmin}
-            onToggleTripStatus={handleToggleTripStatus}
-            onMarkSettlement={handleMarkSettlement}
-          />
-        )}
+          {activeTab === 'analytics' && (
+            <AnalyticsSettlementTab
+              trip={trip}
+              members={members}
+              stops={stops}
+              expenses={expenses}
+              settlements={settlements}
+              isAdmin={isAdmin}
+              onToggleTripStatus={handleToggleTripStatus}
+              onMarkSettlement={handleMarkSettlement}
+            />
+          )}
+        </Suspense>
       </main>
 
       {/* Expense Modal */}
       {showExpenseModal && (
-        <ExpenseModal
-          currency={trip.baseCurrency}
-          tripStartDate={trip.startDate}
-          members={members}
-          isAdmin={isAdmin}
-          initialExpense={editingExpense}
-          onClose={() => {
-            setShowExpenseModal(false);
-            setEditingExpense(null);
-          }}
-          onSave={handleSaveExpense}
-        />
+        <Suspense fallback={null}>
+          <ExpenseModal
+            currency={trip.baseCurrency}
+            tripStartDate={trip.startDate}
+            members={members}
+            isAdmin={isAdmin}
+            initialExpense={editingExpense}
+            onClose={() => {
+              setShowExpenseModal(false);
+              setEditingExpense(null);
+            }}
+            onSave={handleSaveExpense}
+          />
+        </Suspense>
       )}
 
       {/* Trip Settings Modal */}
@@ -1058,11 +1092,12 @@ export function TripWorkspace({
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="trip-settings-title"
           className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-100">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-white">Edit Trip Settings</h3>
+              <h3 id="trip-settings-title" className="text-lg font-bold text-white">Edit Trip Settings</h3>
               <button
                 type="button"
                 onClick={() => setShowSettingsModal(false)}
@@ -1074,8 +1109,9 @@ export function TripWorkspace({
             </div>
             <form onSubmit={handleSaveSettings} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Trip Name</label>
+                <label htmlFor="edit-trip-name" className="block text-xs font-semibold text-slate-300 mb-1">Trip Name</label>
                 <input
+                  id="edit-trip-name"
                   type="text"
                   required
                   value={editName}
@@ -1085,8 +1121,9 @@ export function TripWorkspace({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Origin</label>
+                  <label htmlFor="edit-trip-origin" className="block text-xs font-semibold text-slate-300 mb-1">Origin</label>
                   <input
+                    id="edit-trip-origin"
                     type="text"
                     required
                     value={editOrigin}
@@ -1095,8 +1132,9 @@ export function TripWorkspace({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Destination</label>
+                  <label htmlFor="edit-trip-destination" className="block text-xs font-semibold text-slate-300 mb-1">Destination</label>
                   <input
+                    id="edit-trip-destination"
                     type="text"
                     required
                     value={editDest}
@@ -1107,8 +1145,9 @@ export function TripWorkspace({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Start Date</label>
+                  <label htmlFor="edit-trip-start" className="block text-xs font-semibold text-slate-300 mb-1">Start Date</label>
                   <input
+                    id="edit-trip-start"
                     type="date"
                     required
                     value={editStart}
@@ -1117,8 +1156,9 @@ export function TripWorkspace({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">End Date</label>
+                  <label htmlFor="edit-trip-end" className="block text-xs font-semibold text-slate-300 mb-1">End Date</label>
                   <input
+                    id="edit-trip-end"
                     type="date"
                     required
                     value={editEnd}
@@ -1128,8 +1168,9 @@ export function TripWorkspace({
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Base Currency</label>
+                <label htmlFor="edit-trip-currency" className="block text-xs font-semibold text-slate-300 mb-1">Base Currency</label>
                 <select
+                  id="edit-trip-currency"
                   value={editCurrency}
                   onChange={(e) => setEditCurrency(e.target.value as CurrencyCode)}
                   className="w-full px-3 py-2 bg-slate-950/80 border border-white/15 text-white rounded-lg text-sm"

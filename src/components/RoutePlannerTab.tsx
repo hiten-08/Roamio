@@ -31,7 +31,7 @@ import {
   reorderStopsList,
 } from '../engine/route';
 import { generateSafeId } from '../services/firestoreTripService';
-import { formatUserFacingError } from '../lib/firebase';
+import { auth, formatUserFacingError } from '../lib/firebase';
 
 interface StopGuide {
   stopName: string;
@@ -300,9 +300,15 @@ export function RoutePlannerTab({
   };
 
   const fetchAiInsights = async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      setAiError('Please sign in with Google to use the AI Places & Food Guide.');
+      return;
+    }
     setAiLoading(true);
     setAiError(null);
     try {
+      const idToken = await currentUser.getIdToken();
       const legPayloads = [];
       for (let i = 0; i < orderedStops.length - 1; i++) {
         const from = orderedStops[i];
@@ -316,7 +322,10 @@ export function RoutePlannerTab({
       }
       const res = await fetch('/api/gemini/stop-insights', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
         body: JSON.stringify({
           tripName: trip.name,
           stops: orderedStops.map((s) => ({ name: s.name, notes: s.notes })),
@@ -709,11 +718,12 @@ export function RoutePlannerTab({
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="stop-modal-title"
           className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-100">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-white">
+              <h3 id="stop-modal-title" className="text-lg font-bold text-white">
                 {editingStop ? `Edit Stop: ${editingStop.name}` : `Insert Stop #${(insertAtIndex ?? 0) + 1}`}
               </h3>
               <button
@@ -731,10 +741,11 @@ export function RoutePlannerTab({
 
             <form onSubmit={handleStopFormSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="stop-name-input" className="block text-xs font-semibold text-slate-300 mb-1">
                   Stop City / Waypoint Name
                 </label>
                 <input
+                  id="stop-name-input"
                   type="text"
                   required
                   maxLength={SCHEMA_LIMITS.LOCATION_MAX}
@@ -747,10 +758,11 @@ export function RoutePlannerTab({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="stop-arrival-input" className="block text-xs font-semibold text-slate-300 mb-1">
                     Planned Arrival
                   </label>
                   <input
+                    id="stop-arrival-input"
                     type="datetime-local"
                     value={arrivalTime}
                     onChange={(e) => setArrivalTime(e.target.value)}
@@ -758,10 +770,11 @@ export function RoutePlannerTab({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="stop-departure-input" className="block text-xs font-semibold text-slate-300 mb-1">
                     Planned Departure
                   </label>
                   <input
+                    id="stop-departure-input"
                     type="datetime-local"
                     value={departureTime}
                     onChange={(e) => setDepartureTime(e.target.value)}
@@ -772,10 +785,11 @@ export function RoutePlannerTab({
 
               {insertAtIndex !== null && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label htmlFor="stop-leg-mode-select" className="block text-xs font-semibold text-slate-300 mb-1">
                     Default Travel Mode for New Leg(s)
                   </label>
                   <select
+                    id="stop-leg-mode-select"
                     value={newLegMode}
                     onChange={(e) => setNewLegMode(e.target.value as TravelMode)}
                     className="w-full px-3 py-2 bg-slate-950/80 border border-white/15 text-white rounded-lg text-sm"
@@ -790,10 +804,11 @@ export function RoutePlannerTab({
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="stop-duration-input" className="block text-xs font-semibold text-slate-300 mb-1">
                   Stay Duration (minutes, auto-calculated if dates set)
                 </label>
                 <input
+                  id="stop-duration-input"
                   type="number"
                   min={0}
                   max={525600}
@@ -804,10 +819,11 @@ export function RoutePlannerTab({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="stop-notes-input" className="block text-xs font-semibold text-slate-300 mb-1">
                   Stop Notes
                 </label>
                 <textarea
+                  id="stop-notes-input"
                   rows={3}
                   maxLength={SCHEMA_LIMITS.STOP_NOTES_MAX}
                   placeholder="Check-in details, landmarks, meetup points..."
@@ -846,11 +862,12 @@ export function RoutePlannerTab({
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="leg-modal-title"
           className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div className="bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-100">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-white">Leg Details: {editingLeg.label}</h3>
+              <h3 id="leg-modal-title" className="text-lg font-bold text-white">Leg Details: {editingLeg.label}</h3>
               <button
                 type="button"
                 onClick={() => setEditingLeg(null)}
@@ -862,10 +879,11 @@ export function RoutePlannerTab({
             </div>
             <form onSubmit={handleSaveLegDetails} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="leg-minutes-input" className="block text-xs font-semibold text-slate-300 mb-1">
                   Estimated Transit Time (minutes)
                 </label>
                 <input
+                  id="leg-minutes-input"
                   type="number"
                   min={0}
                   max={100000}
@@ -875,10 +893,11 @@ export function RoutePlannerTab({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label htmlFor="leg-notes-input" className="block text-xs font-semibold text-slate-300 mb-1">
                   Transit Notes (Train #, Flight, Driver)
                 </label>
                 <textarea
+                  id="leg-notes-input"
                   rows={2}
                   maxLength={SCHEMA_LIMITS.LEG_NOTES_MAX}
                   value={legNotes}
